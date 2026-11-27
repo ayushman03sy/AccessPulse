@@ -1,0 +1,2293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#081522">
+<title>AccessPulse v0.6</title>
+<!-- Leaflet CSS (OpenStreetMap interactive map) -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<!-- Supabase JavaScript Client v2 -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<!-- Leaflet JS -->
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root{--bg:#081522;--p:#102638;--p2:#153247;--line:#29495d;--t:#eef8fb;--m:#9cb4c2;--c:#4edbd0;--g:#72d9a5;--a:#ffc66e;--r:#ff8790}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(ellipse at 80% 0,#164157 0,transparent 35%),var(--bg);color:var(--t);font:15px/1.5 system-ui,Segoe UI,sans-serif}
+.wrap{max-width:1200px;margin:auto;padding:22px}
+.top,.between,.actions,.chips{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{display:flex;gap:11px;align-items:center}
+.logo{width:42px;height:42px;border-radius:14px;background:linear-gradient(135deg,var(--c),#69aaff);display:grid;place-items:center;color:#06202b;font-weight:900;font-size:22px}
+.brand strong{font-size:18px}
+.brand small,.muted,small{color:var(--m)}
+.brand small{display:block;font-size:10px;letter-spacing:1.6px;text-transform:uppercase}
+.pill,.chip{border:1px solid var(--line);padding:7px 11px;border-radius:99px;color:var(--m);font-size:11px;display:inline-flex;align-items:center;gap:7px}
+.pill.ok{border-color:#2a6f5e;background:#10322c;color:#aaf0cb}
+.pill.warn{border-color:#6c5730;background:#2f2818;color:#ffdda2}
+.pill.err{border-color:#74363e;background:#3a1d24;color:#ffb4ba}
+.pill.busy{border-color:#2b5d77;background:#102d3f;color:#a9def7}
+.sdot{width:8px;height:8px;border-radius:50%;background:currentColor;flex-shrink:0}
+.alert{display:none;align-items:flex-start;justify-content:space-between;gap:12px;border-radius:13px;padding:12px 14px;margin:14px 0 0;font-size:12px;line-height:1.45}
+.alert.show{display:flex}
+.alert.err{background:#381d24;border:1px solid #7a3943;color:#ffd0d4}
+.alert.info{background:#122d3c;border:1px solid #2b5a73;color:#c9e8f5}
+.alert button{background:transparent;border:1px solid currentColor;color:inherit;border-radius:8px;padding:4px 9px;font-size:11px;cursor:pointer;flex-shrink:0}
+.hero{margin:32px 0 20px}
+.eyebrow{color:var(--c);font-size:11px;letter-spacing:2px;text-transform:uppercase;font-weight:800}
+.hero h1{font-size:clamp(30px,5vw,48px);line-height:1.05;letter-spacing:-1.5px;margin:8px 0}
+.hero p{max-width:680px;color:var(--m);margin:0}
+.btn{border:0;border-radius:11px;background:linear-gradient(135deg,var(--c),#75baff);color:#06202b;padding:11px 15px;font-weight:800;cursor:pointer}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn.alt{background:#18374a;color:var(--t);border:1px solid var(--line)}
+.btn.ghost{background:transparent;color:var(--m);border:1px solid var(--line)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
+.stat,.panel{background:linear-gradient(145deg,#102638,#0c1e2b);border:1px solid var(--line);border-radius:17px;padding:16px}
+.stat span{font-size:11px;color:var(--m)}
+.stat b{display:block;font-size:27px;margin:3px 0}
+.grid{display:grid;grid-template-columns:1.3fr .9fr;gap:13px}
+.panel h2{font-size:15px;margin:0}
+.panelhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:13px;flex-wrap:wrap}
+
+/* Interactive Map Container */
+.map{height:380px;background:#102c3b;border:1px solid #294b60;border-radius:13px;overflow:hidden;position:relative;isolation:isolate;z-index:1}
+.map.picking{border-color:var(--c);box-shadow:0 0 0 2px #4edbd055}
+.map.picking .leaflet-container{cursor:crosshair}
+#leafletMap{width:100%;height:100%;background:#102c3b}
+.mapbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.mapbar-actions{display:flex;gap:6px;flex-wrap:wrap}
+.mapbtn{font-size:11px;padding:6px 9px;border-radius:8px;border:1px solid var(--line);background:#102b3d;color:#d6edf5;cursor:pointer}
+.mapbtn:hover{border-color:#4edbd0;color:#fff}
+.mapbtn.active{background:#16474a;color:#aaf7ef;border-color:#328a83}
+.map-overlay{position:absolute;inset:0;background:#081522dd;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:18px;z-index:900;gap:10px}
+.map-overlay.show{display:flex}
+.map-overlay strong{font-size:13px;color:var(--t)}
+.map-overlay p{font-size:11px;color:var(--m);margin:0;max-width:340px}
+.map-tilewarn{position:absolute;top:10px;right:10px;max-width:260px;background:#381d24e8;border:1px solid #7a3943;color:#ffd0d4;padding:7px 10px;border-radius:9px;font-size:10px;z-index:850;display:none;line-height:1.35}
+.map-tilewarn.show{display:block}
+.pick-banner{display:none;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;background:#103843;border:1px solid var(--c);border-radius:11px;padding:9px 11px;margin-bottom:10px;font-size:11px;color:#d8fff9}
+.pick-banner.show{display:flex}
+.pick-banner-actions{display:flex;gap:6px;flex-wrap:wrap}
+.mapnote{position:absolute;top:10px;left:52px;background:#071a27e8;border:1px solid #29495d;padding:6px 9px;border-radius:8px;font-size:10px;color:#d2e8ef;z-index:800;pointer-events:none;max-width:calc(100% - 70px)}
+.sim-badge{position:absolute;bottom:24px;left:10px;background:#3a2f15eb;border:1px solid #8a6c2f;color:#ffe2a8;padding:5px 9px;border-radius:8px;font-size:10px;font-weight:700;z-index:800;pointer-events:none;display:none;max-width:calc(100% - 24px)}
+.sim-badge.show{display:inline-flex;align-items:center;gap:6px}
+.legend{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;background:#0b1f2d;border:1px solid #223f52;padding:7px 10px;border-radius:9px;font-size:10px;color:#d2e8ef;margin-top:9px}
+.legend-items{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.legend-item{display:inline-flex;align-items:center;gap:5px}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.dashswatch{display:inline-block;width:16px;height:0;border-top:3px dashed var(--c);flex-shrink:0}
+
+/* Custom Leaflet Markers & Dark Popups */
+.ap-marker-wrap{background:transparent;border:0}
+.ap-pin{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:900;font-size:13px;color:#081522;border:2px solid #081522;box-shadow:0 3px 10px #0008;transition:transform .15s ease,opacity .15s ease}
+.ap-pin.active{background:var(--r)}
+.ap-pin.recheck{background:var(--a)}
+.ap-pin.cleared{background:var(--g)}
+.ap-pin.pick{background:var(--c);width:30px;height:30px;box-shadow:0 0 0 4px #4edbd044,0 4px 12px #0009}
+.ap-pin.focus{box-shadow:0 0 0 4px var(--ring-color,#4edbd066),0 3px 10px #0009;transform:scale(1.06)}
+.ap-pin.dim{opacity:.45;transform:scale(.84)}
+.ap-endpoint{display:inline-flex;align-items:center;gap:5px;background:#081522ee;color:#eef8fb;border:2px solid var(--ep-color,#4edbd0);border-radius:99px;padding:3px 8px 3px 4px;font:700 10px/1 system-ui,Segoe UI,sans-serif;white-space:nowrap;box-shadow:0 3px 10px #0009}
+.ap-endpoint b{width:17px;height:17px;border-radius:50%;background:var(--ep-color,#4edbd0);color:#06202b;display:grid;place-items:center;font-size:10px}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#102638;color:var(--t);border:1px solid var(--line)}
+.leaflet-popup-content{margin:11px 13px;font:12px/1.45 system-ui,Segoe UI,sans-serif;min-width:190px;max-width:260px}
+.leaflet-container a.leaflet-popup-close-button{color:#9cb4c2;padding:5px 6px 0 0}
+.leaflet-container a.leaflet-popup-close-button:hover{color:#fff}
+.pop-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px}
+.pop-title{font-size:13px;font-weight:800;color:#fff}
+.pop-place{font-size:11px;color:#8ad9ea;font-weight:600;margin-bottom:4px}
+.pop-desc{font-size:11px;color:#cde0e8;margin:4px 0 6px}
+.pop-meta{font-size:10px;color:var(--m);border-top:1px solid #224052;padding-top:5px;display:flex;flex-direction:column;gap:2px}
+.leaflet-control-attribution{background:#081522cc !important;color:#8ca8b8 !important;font-size:9px !important}
+.leaflet-control-attribution a{color:#7cd9d0 !important}
+
+.route{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin-top:12px}
+.field label{display:block;font-size:10px;color:var(--m);margin-bottom:5px}
+.field input,.field select,.field textarea,.formrow input,.formrow select,.formrow textarea{width:100%;background:#091b29;border:1px solid var(--line);border-radius:9px;color:var(--t);padding:10px;outline:none;font:inherit}
+.field input:focus,.field select:focus,.field textarea:focus,.formrow input:focus,.formrow select:focus,.formrow textarea:focus{border-color:var(--c)}
+.confidence{display:flex;gap:12px;align-items:flex-start;background:#102e38;border:1px solid #28615d;padding:12px;border-radius:12px;margin-top:12px}
+.ring{width:54px;height:54px;border-radius:50%;background:conic-gradient(var(--c) 0 0%,#294656 0%);display:grid;place-items:center;flex-shrink:0;position:relative;margin-top:2px}
+.ring:before{content:"";position:absolute;inset:5px;border-radius:50%;background:#102e38}
+.ring b{z-index:1;font-size:11px;text-align:center}
+.conf-body{flex:1;min-width:0}
+.conf-head{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.confidence strong{font-size:12px}
+.confidence p{font-size:11px;color:#c2d7e1;margin:4px 0 0;line-height:1.45}
+.modepill{font-size:9px;padding:2px 7px;border-radius:99px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;border:1px solid #2b6670;background:#103840;color:#9cf2eb}
+.modepill.sim{border-color:#7d622b;background:#3a2f15;color:#ffe09c}
+.score-formula{font-size:10px;color:var(--m);margin-top:6px;padding-top:6px;border-top:1px dashed #25525a;line-height:1.4}
+.reports{display:flex;flex-direction:column;gap:9px;max-height:650px;overflow:auto;padding-right:2px}
+.report{border:1px solid #244255;border-radius:12px;padding:11px;display:flex;gap:10px;align-items:flex-start}
+.report.pinned{border-color:#2c566e}
+.report.onroute{border-color:#4edbd088;background:#112e3c}
+.ico{width:34px;height:34px;border-radius:10px;background:#1a3b4e;display:grid;place-items:center;flex-shrink:0}
+.rmain{flex:1;min-width:0}
+.rmain b{font-size:12px;display:block}
+.rmain small{font-size:10px}
+.coordline{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:5px}
+.coordbadge{font-size:10px;padding:2px 7px;border-radius:99px;background:#0d2938;border:1px solid #285269;color:#9cdff0}
+.coordbadge.none{background:#122330;border-color:#233d4e;color:#86a0ae}
+.coordbadge.near{background:#123b3b;border-color:#348d85;color:#aef7ef}
+.tag{font-size:10px;border-radius:99px;padding:4px 8px;background:#442d34;color:var(--r);white-space:nowrap}
+.tag.ok{background:#153c35;color:var(--g)}
+.tag.warn{background:#423720;color:var(--a)}
+.tiny{font-size:10px;padding:5px 7px;border-radius:7px;border:1px solid var(--line);background:#132e40;color:#d9edf4;cursor:pointer;margin-top:7px}
+.tiny.mapjump{border-color:#2d6d73;background:#123842;color:#b2f5ef}
+.tiny:disabled{opacity:.42;cursor:not-allowed;background:#0e212e;color:var(--m);border-color:#213a4b}
+.cloudnote{display:none;background:#0e2433;border:1px dashed #2e556c;border-radius:10px;padding:8px 10px;font-size:11px;color:#b4ccd8;margin-bottom:11px}
+.cloudnote.show{display:block}
+.tools{display:flex;gap:7px;flex-wrap:wrap}
+.tools button{font-size:10px;padding:6px 9px;border-radius:8px;border:1px solid var(--line);background:#102b3d;color:var(--m);cursor:pointer}
+.tools button.active{background:#16474a;color:#aaf7ef;border-color:#328a83}
+.bottom{display:grid;grid-template-columns:repeat(3,1fr);gap:11px;margin-top:13px}
+.mini{background:#0e2332;border:1px solid var(--line);border-radius:13px;padding:14px}
+.mini b{font-size:12px}
+.mini p{font-size:11px;color:var(--m);margin:5px 0 0}
+.foot{text-align:center;color:#7893a3;font-size:10px;padding:20px}
+
+/* Modal & Embedded Map Picker */
+.modal{position:fixed;inset:0;background:#000b;display:none;align-items:center;justify-content:center;padding:14px;z-index:2000}
+.modal.open{display:flex}
+.dialog{width:min(560px,100%);max-height:92vh;overflow:auto;background:#102638;border:1px solid var(--line);border-radius:18px;padding:19px}
+.dialog h2{margin:0;font-size:17px}
+.formrow{margin:12px 0}
+.formrow label{display:block;color:var(--m);font-size:11px;margin-bottom:5px}
+.formrow textarea{min-height:70px;resize:vertical}
+.coordgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.picker-box{background:#0b1f2d;border:1px solid #26485d;border-radius:12px;padding:10px}
+.picker-map{height:185px;width:100%;border-radius:9px;border:1px solid #2b5066;overflow:hidden;background:#102c3b;position:relative;margin:8px 0}
+.picker-map .leaflet-container{cursor:crosshair}
+.picker-fallback{position:absolute;inset:0;background:#102c3bf2;z-index:500;display:none;align-items:center;justify-content:center;text-align:center;padding:14px;font-size:11px;color:var(--m)}
+.picker-fallback.show{display:flex}
+.picker-tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.picker-hint{font-size:10px;color:#9dc4d4;margin:2px 0 0}
+.notice{background:#3a3020;color:#ffdda2;border:1px solid #6c5730;border-radius:10px;padding:9px;font-size:10px;margin:10px 0}
+.formerr{display:none;background:#3a1d24;color:#ffd0d4;border:1px solid #7a3943;border-radius:10px;padding:9px 10px;font-size:11px;margin:10px 0}
+.formerr.show{display:block}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#d8fff5;color:#07332e;padding:10px 14px;border-radius:10px;font-weight:800;display:none;z-index:2100;max-width:92vw;text-align:center;box-shadow:0 8px 24px #0008}
+.empty{color:var(--m);font-size:12px;padding:16px;text-align:center}
+@media(max-width:820px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}.reports{max-height:none}}
+@media(max-width:540px){.wrap{padding:13px}.route{grid-template-columns:1fr 1fr}.route button{grid-column:1/-1}.bottom{grid-template-columns:1fr}.map{height:310px}.hero{margin-top:24px}.coordgrid{grid-template-columns:1fr}.mapnote{left:52px;right:10px;max-width:none;font-size:9px}.sim-badge{bottom:26px;left:8px;font-size:9px}.confidence{flex-direction:column;gap:9px}}
+
+/* v0.5 real walking route planner */
+.real-route-panel{margin-top:13px;background:#0b1f2d;border:1px solid #2c6670;border-radius:13px;padding:13px}
+.real-route-panel h3{font-size:13px;margin:0 0 5px}
+.real-route-panel p{font-size:11px;color:var(--m);margin:0 0 10px}
+.real-route-actions{display:flex;gap:7px;flex-wrap:wrap}
+.real-route-status{font-size:11px;color:#cde0e8;margin-top:9px;line-height:1.5}
+.real-route-status.error{color:#ffd0d4}
+.real-route-status.success{color:#aaf0cb}
+.real-route-legend{display:inline-flex;align-items:center;gap:6px}
+.real-route-swatch{width:19px;border-top:4px solid #4edbd0;border-radius:5px}
+.route-alerts{display:grid;gap:8px;margin-top:10px}
+.route-alert{border:1px solid #765b32;background:#302817;border-radius:10px;padding:10px 11px;color:#ffe3ad;font-size:11px;line-height:1.45}
+.route-alert strong{display:block;color:#fff0cf;font-size:12px;margin-bottom:3px}
+.route-alert small{display:block;color:#d8c69e;margin-top:4px}
+.route-alert.cleared{border-color:#2d7059;background:#102d27;color:#b9efd1}
+.route-alert.cleared strong{color:#d7ffea}
+.route-alert.none{border-color:#31556a;background:#102637;color:#c9e8f5}
+.route-alerts-heading{font-size:11px;font-weight:800;color:#eef8fb;margin-top:10px}
+
+
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <div class="brand">
+    <div class="logo">A</div>
+    <div><strong>AccessPulse</strong><small>Know before you go</small></div>
+  </div>
+  <div class="pill busy" id="statusPill" role="status" aria-live="polite">
+    <span class="sdot"></span>
+    <span id="statusText">Checking connection...</span>
+  </div>
+</header>
+
+<div class="alert err" id="errorBanner" role="alert">
+  <div id="errorBannerText"></div>
+  <button type="button" onclick="retryConnection()">Retry</button>
+</div>
+
+<div class="alert info" id="demoBanner">
+  <div><strong>Local demo mode is active.</strong> Add your Supabase Project URL and Publishable Key in the script configuration to sync reports across devices.</div>
+  <button type="button" onclick="this.parentElement.classList.remove('show')">Dismiss</button>
+</div>
+
+<section class="hero">
+  <div class="eyebrow">Community-powered accessibility intelligence</div>
+  <h1>Move with more<br><span style="color:var(--c)">confidence.</span></h1>
+  <p>Plan real walking routes, inspect nearby community barrier reports, check how recent evidence is, and help others understand barriers before they travel.</p>
+  <div style="margin-top:15px;display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn" type="button" onclick="openForm()">＋ Report a barrier</button>
+    <button class="btn alt" id="secondaryActionBtn" type="button" onclick="handleSecondaryAction()">Reset demo data</button>
+  </div>
+</section>
+
+<section class="stats">
+  <div class="stat"><span>Community reports</span><b id="sReports">0</b><small id="sReportsSub">Stored in this browser</small></div>
+  <div class="stat"><span>Needs recheck</span><b id="sRecheck">0</b><small id="sRecheckSub">Active reports older than 6 hrs</small></div>
+  <div class="stat"><span>Confirmed reports</span><b id="sConfirmed">0</b><small id="sConfirmedSub">Community confirmations</small></div>
+  <div class="stat"><span>Resolved / cleared</span><b id="sResolved">0</b><small id="sResolvedSub">Marked clear in this demo</small></div>
+</section>
+
+<div class="grid">
+  <section class="panel" id="mapSection">
+    <div class="panelhead">
+      <div>
+        <h2>Live accessibility barrier map</h2>
+        <small>Interactive OpenStreetMap · Real community pins · Simulated demo corridors only</small>
+      </div>
+      <span class="chip" id="mapCountChip">0 mapped pins</span>
+    </div>
+
+    <div class="pick-banner" id="mainPickBanner" role="status">
+      <div>
+        <strong>📍 Map location selection active:</strong>
+        <span id="mainPickCoords">Click or tap anywhere on the map to place your barrier pin.</span>
+      </div>
+      <div class="pick-banner-actions">
+        <button type="button" class="btn" style="padding:6px 10px;font-size:11px" id="confirmMainPickBtn" onclick="confirmMainMapPick()" disabled>Use this location</button>
+        <button type="button" class="btn ghost" style="padding:6px 10px;font-size:11px" onclick="cancelMainMapPick()">Cancel</button>
+      </div>
+    </div>
+
+    <div class="mapbar">
+      <div class="mapbar-actions">
+        <button type="button" class="mapbtn" onclick="fitMapToMarkers()">🎯 Fit to reports</button>
+        <button type="button" class="mapbtn" onclick="centerMapNearUser()">📍 Near me</button>
+        <button type="button" class="mapbtn" id="quickPickBtn" onclick="toggleQuickMapPick()">＋ Pin on map to report</button>
+      </div>
+      <small id="mapFilterNote">Showing all reports</small>
+    </div>
+
+    <div class="map" id="mapWrapper">
+      <div id="leafletMap" aria-label="Interactive OpenStreetMap displaying accessibility barrier reports"></div>
+      <div class="mapnote" id="mapNote">Step-free / wheelchair · Live community view</div>
+      <div class="sim-badge" id="simBadge">⚠️ SIMULATED DEMO CORRIDOR · Not calculated road navigation</div>
+      <div class="map-tilewarn" id="tileWarning">
+        Map tiles could not load cleanly. Check your internet connection — your markers and report list still work.
+      </div>
+      <div class="map-overlay show" id="mapLoadingOverlay">
+        <strong>Loading interactive map...</strong>
+        <p>Connecting to map tiles. Community reports will still work even if the map is offline.</p>
+      </div>
+      <div class="map-overlay" id="mapErrorOverlay">
+        <strong>Interactive map unavailable</strong>
+        <p id="mapErrorText">Could not load Leaflet map libraries. Check your internet connection. The community report list still works normally.</p>
+        <button type="button" class="btn alt" style="padding:7px 12px;font-size:11px" onclick="retryMapLoad()">Retry map</button>
+      </div>
+    </div>
+
+    <div class="legend">
+      <div class="legend-items">
+        <span class="legend-item"><i class="dot" style="background:#ff8790"></i>Active barrier</span>
+        <span class="legend-item"><i class="dot" style="background:#ffc66e"></i>Needs recheck (>6h)</span>
+        <span class="legend-item"><i class="dot" style="background:#72d9a5"></i>Cleared</span>
+        <span class="legend-item" id="legendSimItem" style="display:none"><i class="dashswatch" id="legendDash"></i>Simulated demo route</span>
+      </div>
+      <span id="legendProfileHint">Highlighted for selected profile</span>
+    </div>
+
+    <div class="route">
+      <div class="field">
+        <label for="profile">ACCESS PROFILE</label>
+        <select id="profile" onchange="routeCheck(false, false)">
+          <option value="stepfree">Step-free / wheelchair</option>
+          <option value="lowvision">Low-vision support</option>
+          <option value="smooth">Smoother surface</option>
+          <option value="general">General mobility</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="trip">DEMO JOURNEY (SIMULATED)</label>
+        <select id="trip" onchange="routeCheck(false, true)">
+          <option value="Live community view">Live community view (no route overlay)</option>
+          <option value="Market → Clinic">Market → Clinic (simulated corridor)</option>
+          <option value="Library → Transit Hub">Library → Transit Hub (simulated corridor)</option>
+          <option value="Park → Market">Park → Market (simulated corridor)</option>
+        </select>
+      </div>
+      <button class="btn alt" type="button" onclick="routeCheck(false, true)">Check</button>
+    </div>
+
+    <div class="real-route-panel" aria-labelledby="realRouteHeading">
+      <h3 id="realRouteHeading">🧭 REAL WALKING ROUTE · v0.6</h3>
+      <p>Select a start point and destination by clicking the map. AccessPulse will request a real walking route from OpenRouteService. This route is not verified as step-free or accessible.</p>
+      <div class="real-route-actions">
+        <button class="mapbtn" type="button" id="pickRouteStartBtn" onclick="beginRealRoutePick('start')">📍 Choose start on map</button>
+        <button class="mapbtn" type="button" id="pickRouteEndBtn" onclick="beginRealRoutePick('end')">🏁 Choose destination on map</button>
+        <button class="btn" type="button" id="calculateRealRouteBtn" onclick="calculateRealWalkingRoute()" disabled>Calculate walking route</button>
+        <button class="mapbtn" type="button" onclick="clearRealWalkingRoute()">Clear route</button>
+      </div>
+      <div class="real-route-status" id="realRouteStatus" role="status" aria-live="polite">Start and destination are not selected yet.</div>
+      <div class="real-route-status" id="realRouteEvidence"></div>
+      <div class="route-alerts-heading" id="routeAlertsHeading" hidden>ACCESSIBILITY REPORTS NEAR THIS ROUTE</div>
+      <div class="route-alerts" id="routeAlerts" role="status" aria-live="polite"></div>
+    </div>
+
+    <div class="confidence">
+      <div class="ring" id="scoreRing"><b id="score">0%</b></div>
+      <div class="conf-body">
+        <div class="conf-head">
+          <strong id="routeTitle">Community evidence overview</strong>
+          <span class="modepill" id="routeModeBadge">Live feed</span>
+        </div>
+        <p id="routeText">Loading reports... AccessPulse shows community observations only and does not claim any route is accessible or safe.</p>
+        <div class="score-formula" id="scoreFormula">Evidence confidence measures supporting report coverage, freshness (≤6 hrs), and profile relevance — never route safety.</div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <div class="panelhead">
+      <div>
+        <h2>Community reports</h2>
+        <small id="reportsSub">New reports stay on this device</small>
+      </div>
+      <div class="tools">
+        <button type="button" class="active" data-filter="all" onclick="filterReports('all',this)">All</button>
+        <button type="button" data-filter="active" onclick="filterReports('active',this)">Active</button>
+        <button type="button" data-filter="cleared" onclick="filterReports('cleared',this)">Cleared</button>
+      </div>
+    </div>
+    <div class="cloudnote" id="cloudLockNote">
+      🔒 Shared cloud mode is read + submit only. Confirming and clearing existing reports are disabled because public UPDATE permission is turned off.
+    </div>
+    <div id="reports" class="reports"></div>
+  </aside>
+</div>
+
+<div class="bottom">
+  <div class="mini"><b>🧠 AI-ready report triage</b><p>Next stage: connect a language model to classify report text and explain uncertainty. Current prototype uses transparent rules only.</p></div>
+  <div class="mini"><b>⏱️ Evidence freshness</b><p>New reports are time-stamped. Active reports older than 6 hours are flagged for rechecking on both the map and report list.</p></div>
+  <div class="mini"><b>🛡️ Responsible information</b><p>Community reports are not verified facts, simulated corridors are not road-calculated routes, and absence of markers never means a route is barrier-free.</p></div>
+</div>
+
+<footer class="foot" id="footNote">AccessPulse v0.6 · Route-aware community accessibility alerts · OpenRouteService walking route · Community reports · Accessibility not verified</footer>
+</div>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="dialog">
+    <div class="between">
+      <h2 id="modalTitle">Report an accessibility barrier</h2>
+      <button class="btn ghost" type="button" onclick="closeForm()">Close ✕</button>
+    </div>
+    <div class="notice">Share only what is needed to describe the barrier. Do not upload identifiable photos or personal information of people.</div>
+    <div class="formerr" id="formError" role="alert"></div>
+
+    <div class="formrow">
+      <label for="kind">Barrier category</label>
+      <select id="kind">
+        <option>Blocked ramp</option>
+        <option>Lift / elevator outage</option>
+        <option>Construction or temporary closure</option>
+        <option>Uneven pathway</option>
+        <option>Blocked tactile paving</option>
+        <option>Other</option>
+      </select>
+    </div>
+
+    <div class="formrow">
+      <label for="place">Location or landmark</label>
+      <input id="place" placeholder="e.g. East entrance, Central Station">
+    </div>
+
+    <div class="formrow">
+      <label>Map location (optional — click or tap map to place a pin)</label>
+      <div class="picker-box">
+        <div class="picker-hint" id="pickerStatus">No map pin selected yet. Tap the map below or leave blank to submit without coordinates.</div>
+        <div class="picker-map" id="pickerMapWrap">
+          <div id="pickerMap" style="width:100%;height:100%"></div>
+          <div class="picker-fallback" id="pickerFallback">Map preview is currently unavailable. You can still type latitude and longitude below or submit without a pin.</div>
+        </div>
+        <div class="picker-tools">
+          <button type="button" class="mapbtn" onclick="useMyLocationForForm()">🎯 Use my GPS</button>
+          <button type="button" class="mapbtn" onclick="startMainMapPick(true)">🗺️ Pick on main map</button>
+          <button type="button" class="mapbtn" onclick="clearFormCoords()">✕ Clear pin</button>
+        </div>
+        <div class="coordgrid">
+          <div>
+            <label for="lat">Latitude (-90 to 90)</label>
+            <input id="lat" type="number" step="any" min="-90" max="90" placeholder="e.g. 28.47440" oninput="syncPickerFromInputs()">
+          </div>
+          <div>
+            <label for="lng">Longitude (-180 to 180)</label>
+            <input id="lng" type="number" step="any" min="-180" max="180" placeholder="e.g. 77.50400" oninput="syncPickerFromInputs()">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="formrow">
+      <label for="desc">Describe what you observed</label>
+      <textarea id="desc" placeholder="What is blocked or unavailable? Which entrance or route is affected?"></textarea>
+    </div>
+
+    <div class="formrow">
+      <label for="age">Observation time</label>
+      <select id="age">
+        <option value="now">Just now</option>
+        <option value="hour">Within the last hour</option>
+        <option value="today">Earlier today</option>
+      </select>
+    </div>
+
+    <button class="btn" id="submitBtn" type="button" style="width:100%" onclick="saveReport()">Save report on this device</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// =========================================================================
+// SUPABASE CONFIGURATION (PRESERVED UNCHANGED)
+// SECURITY: ONLY use your Publishable Key (never a secret/service_role key
+// and never your database password).
+// Leave placeholders unchanged to run in Local Demo Mode (browser storage only).
+// =========================================================================
+const SUPABASE_URL = 'https://ibknpnjpxodzvmevovnl.supabase.co';
+const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_t14L8OHQPGfqxy52iA1FEQ_2_Ocvxzz';
+
+// =========================================================================
+// MAP TILE PROVIDER CONFIGURATION
+// Standard OpenStreetMap raster tiles. Keep requests at normal interactive
+// user pace; do not bulk-download or prefetch tiles. Attribution is required.
+// For a public production deployment, use a dedicated tile provider if traffic grows.
+// =========================================================================
+const MAP_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+const MAP_TILE_OPTIONS = {
+  maxZoom: 19,
+  referrerPolicy: 'strict-origin-when-cross-origin',
+  attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors'
+};
+
+const $ = id => document.getElementById(id);
+const KEY = 'accesspulse_v02_reports';
+const CORRIDOR_RADIUS_METERS = 350;
+const DEFAULT_DEMO_ANCHOR = {
+  lat: 28.6315,
+  lng: 77.2167,
+  sourceLabel: 'sample urban demo map area (no pinned reports yet)'
+};
+
+// Local demo fallback seeds (intentionally without invented real-world coordinates)
+const seeds = [
+  { id: 's1', kind: 'Lift / elevator outage', place: 'Transit Hub · Platform 2', desc: 'Lift reported out of service', created: Date.now() - 18 * 60000, confirm: 5, status: 'active', lat: null, lng: null, seed: true },
+  { id: 's2', kind: 'Blocked ramp', place: 'Market Street · North entrance', desc: 'Delivery items partially blocking ramp', created: Date.now() - 42 * 60000, confirm: 3, status: 'active', lat: null, lng: null, seed: true },
+  { id: 's3', kind: 'Uneven pathway', place: 'Library Walkway', desc: 'Temporary path works reported cleared', created: Date.now() - 95 * 60000, confirm: 8, status: 'cleared', lat: null, lng: null, seed: true }
+];
+
+const PROFILE_CONFIG = {
+  stepfree: {
+    label: 'Step-free / wheelchair',
+    color: '#4edbd0',
+    categories: ['Blocked ramp', 'Lift / elevator outage', 'Construction or temporary closure', 'Uneven pathway'],
+    note: 'Highlighting ramps, lifts, closures, and uneven surfaces.'
+  },
+  lowvision: {
+    label: 'Low-vision support',
+    color: '#ffc66e',
+    categories: ['Blocked tactile paving', 'Construction or temporary closure', 'Uneven pathway'],
+    note: 'Highlighting tactile paving obstructions, closures, and uneven surfaces.'
+  },
+  smooth: {
+    label: 'Smoother surface',
+    color: '#75baff',
+    categories: ['Uneven pathway', 'Construction or temporary closure', 'Blocked ramp'],
+    note: 'Highlighting uneven pathways, closures, and ramp obstacles.'
+  },
+  general: {
+    label: 'General mobility',
+    color: '#72d9a5',
+    categories: null, // All categories highlighted equally
+    note: 'Highlighting all reported accessibility barriers equally.'
+  }
+};
+
+// Simulated Demo Journey definitions (relative offsets in degrees around the active anchor).
+// Clearly marked as illustrative corridors — NOT calculated real-world road routes.
+const DEMO_JOURNEYS = {
+  'Live community view': {
+    isSimulated: false,
+    title: 'Live community view',
+    summary: 'Inspecting all mapped community observations in the current filter without a simulated route overlay.'
+  },
+  'Market → Clinic': {
+    isSimulated: true,
+    title: 'Market → Clinic',
+    startLabel: 'Market (Simulated A)',
+    endLabel: 'Clinic (Simulated B)',
+    focusHint: 'Illustrative SW–NE walking corridor passing across the active report zone.',
+    offsets: [
+      [-0.0028, -0.0044],
+      [-0.0011, -0.0019],
+      [0.0000, 0.0000],
+      [0.0014, 0.0021],
+      [0.0029, 0.0045]
+    ]
+  },
+  'Library → Transit Hub': {
+    isSimulated: true,
+    title: 'Library → Transit Hub',
+    startLabel: 'Library (Simulated A)',
+    endLabel: 'Transit Hub (Simulated B)',
+    focusHint: 'Illustrative SE–NW corridor along the eastern side of the active area.',
+    offsets: [
+      [-0.0040, 0.0034],
+      [-0.0019, 0.0028],
+      [0.0004, 0.0020],
+      [0.0025, 0.0007],
+      [0.0044, -0.0010]
+    ]
+  },
+  'Park → Market': {
+    isSimulated: true,
+    title: 'Park → Market',
+    startLabel: 'Park (Simulated A)',
+    endLabel: 'Market (Simulated B)',
+    focusHint: 'Illustrative N–SW corridor along the western side of the active area.',
+    offsets: [
+      [0.0041, -0.0016],
+      [0.0022, -0.0027],
+      [0.0003, -0.0036],
+      [-0.0015, -0.0040],
+      [-0.0030, -0.0046]
+    ]
+  }
+};
+
+let appMode = 'local'; // 'local' or 'cloud'
+let supabaseClient = null;
+let cloudReports = [];
+let isLoadingCloud = false;
+let isSubmitting = false;
+let filter = 'all';
+
+// Leaflet map state
+let mainMap = null;
+let mainMarkersLayer = null;
+let demoJourneyLayer = null;
+let markerIndexById = new Map();
+let activeCorridorReportIds = new Set();
+let hasAutoFittedOnce = false;
+let isRetryingLeafletScript = false;
+let lastJourneyKey = 'Live community view';
+let lastAnchorKey = '';
+
+// Form location picker state
+let pickerMap = null;
+let pickerMarker = null;
+let isMainMapPickMode = false;
+let returnToModalAfterPick = false;
+let mainPickMarker = null;
+let pendingMainPickLatLng = null;
+
+// v0.5 real walking-route state (kept separate from simulated demo corridors)
+let realRoutePickMode = null; // 'start' | 'end' | null
+let realRouteStart = null; // Leaflet LatLng {lat, lng}
+let realRouteEnd = null;
+let realRouteLayer = null;
+let realRouteMarkers = null;
+let realRouteGeometry = null; // [[lat,lng], ...] for report proximity checks
+
+
+function isPlaceholder(val, placeholderText) {
+  const cleaned = String(val || '').trim();
+  return !cleaned || cleaned === placeholderText || cleaned.startsWith('YOUR_');
+}
+
+function setStatus(state, text) {
+  const pill = $('statusPill');
+  pill.className = 'pill ' + state;
+  $('statusText').textContent = text;
+}
+
+function showBannerError(message) {
+  $('errorBannerText').textContent = message;
+  $('errorBanner').classList.add('show');
+}
+
+function hideBannerError() {
+  $('errorBanner').classList.remove('show');
+}
+
+function showFormError(message) {
+  $('formError').textContent = message;
+  $('formError').classList.add('show');
+}
+
+function hideFormError() {
+  $('formError').classList.remove('show');
+}
+
+function parseCoord(val, min, max) {
+  if (val === null || val === undefined) return null;
+  if (typeof val === 'string' && val.trim() === '') return null;
+  const n = Number(val);
+  if (!Number.isFinite(n) || n < min || n > max) return null;
+  return n;
+}
+
+function hasValidCoords(r) {
+  return Boolean(
+    r &&
+    typeof r.lat === 'number' &&
+    typeof r.lng === 'number' &&
+    Number.isFinite(r.lat) &&
+    Number.isFinite(r.lng) &&
+    r.lat >= -90 && r.lat <= 90 &&
+    r.lng >= -180 && r.lng <= 180
+  );
+}
+
+function normalizeRecordCoords(r) {
+  const lat = parseCoord(r.lat !== undefined ? r.lat : r.latitude, -90, 90);
+  const lng = parseCoord(r.lng !== undefined ? r.lng : r.longitude, -180, 180);
+  if (lat === null || lng === null) return { lat: null, lng: null };
+  return { lat, lng };
+}
+
+function loadLocal() {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY));
+    if (!Array.isArray(v)) return seeds;
+    return v.map(item => {
+      const coords = normalizeRecordCoords(item);
+      return Object.assign({}, item, coords);
+    });
+  } catch (e) {
+    return seeds;
+  }
+}
+
+function storeLocal(a) {
+  localStorage.setItem(KEY, JSON.stringify(a));
+}
+
+function esc(s) {
+  const str = (s === null || s === undefined) ? '' : String(s);
+  const amp = String.fromCharCode(38);
+  const entities = {
+    '&': amp + 'amp;',
+    '<': amp + 'lt;',
+    '>': amp + 'gt;',
+    '"': amp + 'quot;',
+    "'": amp + '#39;'
+  };
+  return str.replace(/[&<>"']/g, function(ch) {
+    return entities[ch];
+  });
+}
+
+function age(ms) {
+  if (!Number.isFinite(ms)) return 'time unknown';
+  const m = Math.max(0, Math.floor((Date.now() - ms) / 60000));
+  if (m < 1) return 'just now';
+  if (m < 60) return m + ' min ago';
+  const h = Math.floor(m / 60);
+  if (h < 24) return h + ' hr ago';
+  const d = Math.floor(h / 24);
+  return d + (d === 1 ? ' day ago' : ' days ago');
+}
+
+function parseReportTime(observedAt, createdAt) {
+  const obsParsed = observedAt ? Date.parse(observedAt) : NaN;
+  if (!Number.isNaN(obsParsed)) return { ms: obsParsed, customLabel: null };
+  const createdParsed = createdAt ? Date.parse(createdAt) : NaN;
+  if (!Number.isNaN(createdParsed)) {
+    return { ms: createdParsed, customLabel: observedAt ? String(observedAt) : null };
+  }
+  return { ms: Date.now(), customLabel: observedAt ? String(observedAt) : null };
+}
+
+function icon(k) {
+  const s = String(k || '');
+  return s.includes('Lift') ? '🛗' : s.includes('ramp') ? '♿' : s.includes('pathway') ? '🛣️' : s.includes('tactile') ? '🦯' : '⚠️';
+}
+
+function isClearedStatus(status) {
+  const s = String(status || '').toLowerCase();
+  return s === 'cleared' || s === 'resolved';
+}
+
+function isStaleReport(report) {
+  return !isClearedStatus(report.status) && (Date.now() - report.created > 6 * 3600000);
+}
+
+function getStatusInfo(report) {
+  if (isClearedStatus(report.status)) {
+    return { key: 'cleared', label: 'Cleared', tagClass: 'ok', symbol: '✓' };
+  }
+  if (isStaleReport(report)) {
+    return { key: 'recheck', label: 'Needs recheck', tagClass: 'warn', symbol: '!' };
+  }
+  return { key: 'active', label: 'Active', tagClass: '', symbol: '!' };
+}
+
+function isRelevantToProfile(report, profileKey) {
+  const cfg = PROFILE_CONFIG[profileKey] || PROFILE_CONFIG.general;
+  if (!cfg.categories) return true;
+  return cfg.categories.includes(report.kind);
+}
+
+// =========================================================================
+// GEOMETRY & SIMULATED DEMO JOURNEY EVALUATION
+// =========================================================================
+function distanceMeters(lat1, lng1, lat2, lng2) {
+  const R = 6371000;
+  const toRad = d => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+    Math.sin(dLng / 2) * Math.sin(dLng / 2);
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function distanceToSegmentMeters(pLat, pLng, aLat, aLng, bLat, bLng) {
+  const refLatRad = (((aLat + bLat) / 2) * Math.PI) / 180;
+  const cosLat = Math.max(0.05, Math.cos(refLatRad));
+  const ax = aLng * cosLat;
+  const ay = aLat;
+  const bx = bLng * cosLat;
+  const by = bLat;
+  const px = pLng * cosLat;
+  const py = pLat;
+  const dx = bx - ax;
+  const dy = by - ay;
+  const lenSq = dx * dx + dy * dy;
+  let t = 0;
+  if (lenSq > 0) {
+    t = ((px - ax) * dx + (py - ay) * dy) / lenSq;
+    t = Math.max(0, Math.min(1, t));
+  }
+  const projLat = aLat + t * (bLat - aLat);
+  const projLng = aLng + t * (bLng - aLng);
+  return distanceMeters(pLat, pLng, projLat, projLng);
+}
+
+function distanceToPolylineMeters(lat, lng, coords) {
+  if (!Array.isArray(coords) || coords.length === 0) return Infinity;
+  if (coords.length === 1) return distanceMeters(lat, lng, coords[0][0], coords[0][1]);
+  let minD = Infinity;
+  for (let i = 0; i < coords.length - 1; i++) {
+    const d = distanceToSegmentMeters(
+      lat, lng,
+      coords[i][0], coords[i][1],
+      coords[i + 1][0], coords[i + 1][1]
+    );
+    if (d < minD) minD = d;
+  }
+  return minD;
+}
+
+function polylineLengthMeters(coords) {
+  let total = 0;
+  for (let i = 0; i < coords.length - 1; i++) {
+    total += distanceMeters(coords[i][0], coords[i][1], coords[i + 1][0], coords[i + 1][1]);
+  }
+  return total;
+}
+
+function getDemoJourneyAnchor() {
+  const pinned = getCurrentReports().filter(hasValidCoords);
+  if (pinned.length > 0) {
+    // Anchor stably near the oldest pinned report so adding new pins does not shift corridors away
+    const oldest = pinned.slice().sort((a, b) => a.created - b.created)[0];
+    return {
+      lat: Number(oldest.lat.toFixed(4)),
+      lng: Number(oldest.lng.toFixed(4)),
+      sourceLabel: 'anchored near your mapped community reports'
+    };
+  }
+  return DEFAULT_DEMO_ANCHOR;
+}
+
+function buildDemoJourneyData(tripKey) {
+  const def = DEMO_JOURNEYS[tripKey] || DEMO_JOURNEYS['Live community view'];
+  if (!def.isSimulated) {
+    return { isSimulated: false, key: 'Live community view', def, coords: [], anchor: null, lengthMeters: 0 };
+  }
+  const anchor = getDemoJourneyAnchor();
+  const coords = def.offsets.map(([dLat, dLng]) => [
+    Math.max(-85, Math.min(85, Number((anchor.lat + dLat).toFixed(5)))),
+    Math.max(-180, Math.min(180, Number((anchor.lng + dLng).toFixed(5))))
+  ]);
+  return {
+    isSimulated: true,
+    key: tripKey,
+    def,
+    coords,
+    anchor,
+    lengthMeters: Math.round(polylineLengthMeters(coords))
+  };
+}
+
+// Transparent, honest Evidence Confidence calculation (0%–90% max).
+// Measures supporting evidence volume, freshness, and profile relevance — NEVER route safety.
+function computeEvidenceConfidence(reportsList, profileKey) {
+  const total = reportsList.length;
+  if (total === 0) {
+    return {
+      score: 0,
+      coveragePts: 0,
+      freshnessPts: 0,
+      profilePts: 0,
+      confirmPts: 0,
+      total: 0,
+      freshCount: 0,
+      profileCount: 0,
+      activeProfileCount: 0,
+      recheckProfileCount: 0,
+      clearedProfileCount: 0,
+      otherProfileCount: 0,
+      confirmTotal: 0
+    };
+  }
+
+  const freshCount = reportsList.filter(r => !isStaleReport(r)).length;
+  const profileReports = reportsList.filter(r => isRelevantToProfile(r, profileKey));
+  const profileCount = profileReports.length;
+  const activeProfileCount = profileReports.filter(r => !isClearedStatus(r.status)).length;
+  const recheckProfileCount = profileReports.filter(r => isStaleReport(r)).length;
+  const clearedProfileCount = profileReports.filter(r => isClearedStatus(r.status)).length;
+  const otherProfileCount = total - profileCount;
+  const confirmTotal = reportsList.reduce((sum, r) => sum + (Number(r.confirm) || 0), 0);
+
+  const coveragePts = Math.min(40, total * 15);
+  const freshnessPts = Math.round((freshCount / total) * 35);
+  const profilePts = Math.round((profileCount / total) * 10);
+  const confirmPts = Math.min(5, confirmTotal);
+  const score = Math.min(90, coveragePts + freshnessPts + profilePts + confirmPts);
+
+  return {
+    score,
+    coveragePts,
+    freshnessPts,
+    profilePts,
+    confirmPts,
+    total,
+    freshCount,
+    profileCount,
+    activeProfileCount,
+    recheckProfileCount,
+    clearedProfileCount,
+    otherProfileCount,
+    confirmTotal
+  };
+}
+
+function formatSupabaseError(err, actionLabel) {
+  const raw = String((err && err.message) ? err.message : (err || 'Unknown error'));
+  const lower = raw.toLowerCase();
+  const code = String((err && err.code) ? err.code : '');
+
+  if (
+    code === '42703' ||
+    code === 'PGRST204' ||
+    ((lower.includes('latitude') || lower.includes('longitude')) && (lower.includes('does not exist') || lower.includes('could not find')))
+  ) {
+    return 'Your Supabase table is missing the new latitude/longitude columns. Run the v0.4 SQL migration in Supabase SQL Editor, then click Retry.';
+  }
+  if (lower.includes('failed to fetch') || lower.includes('networkerror')) {
+    return `Could not ${actionLabel}. Please check your internet connection and verify that your SUPABASE_URL is correct.`;
+  }
+  if (code === '42501' || lower.includes('row-level security')) {
+    return `Permission denied while trying to ${actionLabel}. Please check your Supabase Row Level Security (RLS) policies for public.reports.`;
+  }
+  if (code === '42P01' || lower.includes('does not exist')) {
+    return 'Could not find the "public.reports" table in Supabase. Verify the table name and columns.';
+  }
+  if (lower.includes('invalid api key') || lower.includes('jwt')) {
+    return 'Your Supabase Publishable Key appears invalid. Please double-check that you copied the full Publishable Key from Supabase Project Settings → API Keys.';
+  }
+  return `Unable to ${actionLabel}: ${raw}`;
+}
+
+function updateModeUI() {
+  if (appMode === 'cloud') {
+    $('demoBanner').classList.remove('show');
+    $('secondaryActionBtn').textContent = '↻ Refresh reports';
+    $('reportsSub').textContent = 'Shared across devices via Supabase';
+    $('sReportsSub').textContent = 'Shared via Supabase';
+    $('sRecheckSub').textContent = 'Active reports older than 6 hrs';
+    $('sConfirmedSub').textContent = 'Stored confirmations (read-only)';
+    $('sResolvedSub').textContent = 'Marked clear in database';
+    $('submitBtn').textContent = 'Submit shared report';
+    $('cloudLockNote').classList.add('show');
+    $('footNote').textContent = 'AccessPulse v0.4 · Shared Supabase database · Interactive OpenStreetMap · Simulated demo corridors only · No live routing';
+  } else {
+    $('demoBanner').classList.add('show');
+    $('secondaryActionBtn').textContent = 'Reset demo data';
+    $('reportsSub').textContent = 'New reports stay on this device';
+    $('sReportsSub').textContent = 'Stored in this browser';
+    $('sRecheckSub').textContent = 'Active reports older than 6 hrs';
+    $('sConfirmedSub').textContent = 'Community confirmations';
+    $('sResolvedSub').textContent = 'Marked clear in this demo';
+    $('submitBtn').textContent = 'Save report on this device';
+    $('cloudLockNote').classList.remove('show');
+    $('footNote').textContent = 'AccessPulse v0.4 · Local demo mode · Interactive OpenStreetMap · Simulated demo corridors only · No live routing';
+  }
+}
+
+function getCurrentReports() {
+  return appMode === 'cloud' ? cloudReports : loadLocal();
+}
+
+function getFilteredReports() {
+  const all = getCurrentReports();
+  return all.filter(x => {
+    if (filter === 'all') return true;
+    const cleared = isClearedStatus(x.status);
+    return filter === 'cleared' ? cleared : !cleared;
+  });
+}
+
+// =========================================================================
+// LEAFLET INTERACTIVE MAP INITIALIZATION, MARKERS & DEMO JOURNEY OVERLAY
+// =========================================================================
+function createMarkerIcon(statusKey, symbol, isProfileMatch, profileColor) {
+  const cls = ['ap-pin', statusKey, isProfileMatch ? 'focus' : 'dim'].join(' ');
+  const styleAttr = isProfileMatch ? ` style="--ring-color:${profileColor}66"` : '';
+  return L.divIcon({
+    className: 'ap-marker-wrap',
+    html: `<div class="${cls}"${styleAttr}>${symbol}</div>`,
+    iconSize: [28, 28],
+    iconAnchor: [14, 14],
+    popupAnchor: [0, -14]
+  });
+}
+
+function createEndpointIcon(letter, label, color) {
+  return L.divIcon({
+    className: 'ap-marker-wrap',
+    html: `<div class="ap-endpoint" style="--ep-color:${color}"><b>${esc(letter)}</b><span>${esc(label)}</span></div>`,
+    iconSize: [140, 26],
+    iconAnchor: [14, 13],
+    popupAnchor: [30, -10]
+  });
+}
+
+function createPickPinIcon() {
+  return L.divIcon({
+    className: 'ap-marker-wrap',
+    html: '<div class="ap-pin pick">📍</div>',
+    iconSize: [30, 30],
+    iconAnchor: [15, 15]
+  });
+}
+
+function buildPopupHTML(report, profileKey) {
+  const st = getStatusInfo(report);
+  const timeLabel = report.customLabel ? esc(report.customLabel) : age(report.created);
+  const profileCfg = PROFILE_CONFIG[profileKey] || PROFILE_CONFIG.general;
+  const relevant = isRelevantToProfile(report, profileKey);
+  const relevanceText = profileKey === 'general'
+    ? 'Shown for General mobility'
+    : (relevant
+      ? `Relevant to ${profileCfg.label}`
+      : `Lower priority for ${profileCfg.label}`);
+  const nearCorridor = activeCorridorReportIds.has(String(report.id));
+  const corridorLine = nearCorridor
+    ? `<span style="color:#7ef0e6">Within ${CORRIDOR_RADIUS_METERS}m of selected simulated corridor</span>`
+    : '';
+
+  return `
+    <div>
+      <div class="pop-head">
+        <span class="pop-title">${icon(report.kind)} ${esc(report.kind)}</span>
+        <span class="tag ${st.tagClass}">${esc(st.label)}</span>
+      </div>
+      <div class="pop-place">${esc(report.place)}</div>
+      <div class="pop-desc">${esc(report.desc)}</div>
+      <div class="pop-meta">
+        <span>Observed: ${timeLabel}</span>
+        <span>Profile: ${esc(relevanceText)}</span>
+        ${corridorLine}
+        <span>Coordinates: ${report.lat.toFixed(5)}, ${report.lng.toFixed(5)}</span>
+      </div>
+    </div>
+  `;
+}
+
+function retryMapLoad() {
+  if (typeof window.L !== 'undefined' && window.L.map) {
+    initMainMap();
+    return;
+  }
+  if (isRetryingLeafletScript) return;
+  isRetryingLeafletScript = true;
+  $('mapErrorOverlay').classList.remove('show');
+  $('mapLoadingOverlay').classList.add('show');
+
+  const script = document.createElement('script');
+  script.src = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js';
+  script.onload = () => {
+    isRetryingLeafletScript = false;
+    initMainMap();
+  };
+  script.onerror = () => {
+    isRetryingLeafletScript = false;
+    initMainMap();
+  };
+  document.head.appendChild(script);
+}
+
+function initMainMap() {
+  const loadingEl = $('mapLoadingOverlay');
+  const errEl = $('mapErrorOverlay');
+  const tileWarnEl = $('tileWarning');
+
+  errEl.classList.remove('show');
+  tileWarnEl.classList.remove('show');
+
+  if (typeof window.L === 'undefined' || !window.L.map) {
+    loadingEl.classList.remove('show');
+    $('mapErrorText').textContent = 'Leaflet map library could not load. Please check your internet connection and click Retry. Your community report list still works normally.';
+    errEl.classList.add('show');
+    return;
+  }
+
+  if (mainMap) {
+    mainMap.invalidateSize();
+    loadingEl.classList.remove('show');
+    syncMapAndJourney(false);
+    return;
+  }
+
+  try {
+    mainMap = L.map('leafletMap', {
+      center: [DEFAULT_DEMO_ANCHOR.lat, DEFAULT_DEMO_ANCHOR.lng],
+      zoom: 13,
+      minZoom: 2,
+      maxZoom: 19,
+      zoomControl: true
+    });
+
+    const tiles = L.tileLayer(MAP_TILE_URL, MAP_TILE_OPTIONS);
+
+    tiles.on('tileload', () => {
+      loadingEl.classList.remove('show');
+      tileWarnEl.classList.remove('show');
+    });
+
+    tiles.on('load', () => {
+      loadingEl.classList.remove('show');
+    });
+
+    tiles.on('tileerror', () => {
+      loadingEl.classList.remove('show');
+      tileWarnEl.classList.add('show');
+    });
+
+    tiles.addTo(mainMap);
+    demoJourneyLayer = L.layerGroup().addTo(mainMap);
+    mainMarkersLayer = L.layerGroup().addTo(mainMap);
+    realRouteLayer = L.layerGroup().addTo(mainMap);
+    realRouteMarkers = L.layerGroup().addTo(mainMap);
+
+    // Fallback timeout so loading overlay never stays stuck when offline
+    setTimeout(() => {
+      loadingEl.classList.remove('show');
+    }, 3000);
+
+    mainMap.on('click', e => {
+      if (realRoutePickMode) {
+        setRealRoutePoint(realRoutePickMode, e.latlng);
+        return;
+      }
+      if (!isMainMapPickMode) return;
+      placeMainPickMarker(e.latlng.lat, e.latlng.lng);
+    });
+
+    syncMapAndJourney(false);
+  } catch (err) {
+    loadingEl.classList.remove('show');
+    $('mapErrorText').textContent = 'Map initialization failed: ' + (err && err.message ? err.message : 'Unknown error') + '. The report list below still works.';
+    errEl.classList.add('show');
+  }
+}
+
+// =========================================================================
+// ACCESSPULSE v0.5 — REAL WALKING ROUTE PLANNER
+// The browser calls the Supabase Edge Function; the ORS key stays server-side.
+// =========================================================================
+function beginRealRoutePick(which) {
+  if (!mainMap) { toast('Map is not ready yet.'); return; }
+  isMainMapPickMode = false;
+  stopMainMapPickCleanup();
+  realRoutePickMode = which;
+  $('mapWrapper').classList.add('picking');
+  $('realRouteStatus').className = 'real-route-status';
+  $('realRouteStatus').textContent = which === 'start'
+    ? 'Choose the START point: click or tap the map once.'
+    : 'Choose the DESTINATION: click or tap the map once.';
+  $('pickRouteStartBtn').classList.toggle('active', which === 'start');
+  $('pickRouteEndBtn').classList.toggle('active', which === 'end');
+  toast(which === 'start' ? 'Tap the map to choose your start.' : 'Tap the map to choose your destination.');
+}
+
+function setRealRoutePoint(which, latlng) {
+  const point = L.latLng(latlng.lat, latlng.lng);
+  if (which === 'start') realRouteStart = point;
+  else realRouteEnd = point;
+  realRoutePickMode = null;
+  $('mapWrapper').classList.remove('picking');
+  $('pickRouteStartBtn').classList.remove('active');
+  $('pickRouteEndBtn').classList.remove('active');
+  drawRealRouteEndpoints();
+  const startText = realRouteStart ? `Start: ${realRouteStart.lat.toFixed(5)}, ${realRouteStart.lng.toFixed(5)}` : 'Start not selected';
+  const endText = realRouteEnd ? `Destination: ${realRouteEnd.lat.toFixed(5)}, ${realRouteEnd.lng.toFixed(5)}` : 'Destination not selected';
+  $('realRouteStatus').textContent = `${startText} · ${endText}`;
+  $('calculateRealRouteBtn').disabled = !(realRouteStart && realRouteEnd);
+}
+
+function drawRealRouteEndpoints() {
+  if (!realRouteMarkers) return;
+  realRouteMarkers.clearLayers();
+  if (realRouteStart) {
+    L.marker(realRouteStart, {title:'Route start'}).bindPopup('<b>Route start (A)</b><br><small>Selected by user; accessibility not verified.</small>').addTo(realRouteMarkers);
+  }
+  if (realRouteEnd) {
+    L.marker(realRouteEnd, {title:'Route destination'}).bindPopup('<b>Route destination (B)</b><br><small>Selected by user; accessibility not verified.</small>').addTo(realRouteMarkers);
+  }
+}
+
+async function calculateRealWalkingRoute() {
+  if (!realRouteStart || !realRouteEnd) {
+    $('realRouteStatus').textContent = 'Choose both a start and destination on the map first.';
+    return;
+  }
+  if (!supabaseClient || appMode !== 'cloud') {
+    $('realRouteStatus').className = 'real-route-status error';
+    $('realRouteStatus').textContent = 'Supabase is not connected. Connect to cloud mode before requesting a real route.';
+    return;
+  }
+  const btn = $('calculateRealRouteBtn');
+  btn.disabled = true;
+  btn.textContent = 'Calculating…';
+  $('realRouteStatus').className = 'real-route-status';
+  $('realRouteStatus').textContent = 'Requesting a real foot-walking route…';
+  $('realRouteEvidence').textContent = '';
+  try {
+    const { data, error } = await supabaseClient.functions.invoke('accesspulse-route', {
+      body: {
+        start: [realRouteStart.lng, realRouteStart.lat],
+        end: [realRouteEnd.lng, realRouteEnd.lat]
+      }
+    });
+    if (error) {
+      let detail = error.message || 'The route function request failed.';
+      if (error.context && typeof error.context.json === 'function') {
+        try { const body = await error.context.json(); if (body && body.error) detail += ' ' + body.error; } catch (_) {}
+      }
+      throw new Error(detail);
+    }
+    const rawCoords = data && data.features && data.features[0] && data.features[0].geometry && data.features[0].geometry.coordinates;
+    if (!Array.isArray(rawCoords) || rawCoords.length < 2) throw new Error('The routing service returned no usable route geometry.');
+    const latLngs = rawCoords.map(pair => [pair[1], pair[0]]);
+    realRouteGeometry = latLngs;
+    realRouteLayer.clearLayers();
+    const line = L.polyline(latLngs, {color:'#4edbd0',weight:7,opacity:.28,lineCap:'round',lineJoin:'round'}).addTo(realRouteLayer);
+    L.polyline(latLngs, {color:'#4edbd0',weight:4,opacity:.98,lineCap:'round',lineJoin:'round'}).addTo(realRouteLayer);
+    const summary = data.features[0].properties && data.features[0].properties.summary;
+    const distance = summary && Number.isFinite(summary.distance) ? summary.distance : null;
+    const duration = summary && Number.isFinite(summary.duration) ? summary.duration : null;
+    const distanceText = distance === null ? 'Distance unavailable' : distance >= 1000 ? `${(distance/1000).toFixed(2)} km` : `${Math.round(distance)} m`;
+    const durationText = duration === null ? 'Time unavailable' : `${Math.round(duration/60)} min`;
+    $('realRouteStatus').className = 'real-route-status success';
+    $('realRouteStatus').textContent = `Real walking route loaded · ${distanceText} · estimated ${durationText}. Route geometry: ${latLngs.length} points.`;
+    line.bindPopup(`<b>OpenRouteService walking route</b><br>${distanceText} · ${durationText}<br><small>Calculated walking directions; accessibility is not verified.</small>`);
+    const bounds = L.latLngBounds(latLngs);
+    mainMap.fitBounds(bounds, {padding:[40,40], maxZoom:17});
+    analyseReportsNearRealRoute();
+  } catch (err) {
+    $('realRouteStatus').className = 'real-route-status error';
+    $('realRouteStatus').textContent = `Could not calculate route: ${err && err.message ? err.message : 'Unknown error'}`;
+  } finally {
+    btn.disabled = !(realRouteStart && realRouteEnd);
+    btn.textContent = 'Calculate walking route';
+  }
+}
+
+function analyseReportsNearRealRoute() {
+  const alertsEl = $('routeAlerts');
+  const headingEl = $('routeAlertsHeading');
+  if (!realRouteGeometry || !alertsEl || !headingEl) return;
+
+  const reports = getFilteredReports().filter(hasValidCoords);
+  const near = reports
+    .map(report => ({
+      report,
+      distance: distanceToPolylineMeters(report.lat, report.lng, realRouteGeometry)
+    }))
+    .filter(item => item.distance <= 50)
+    .sort((a, b) => a.distance - b.distance);
+
+  const active = near.filter(item => !isClearedStatus(item.report.status));
+  const cleared = near.length - active.length;
+  const profileKey = $('profile') ? $('profile').value : 'general';
+
+  $('realRouteEvidence').textContent =
+    `Community reports within 50 m of this route: ${near.length} (${active.length} active, ${cleared} cleared). These are community observations, not verified obstacles.`;
+
+  headingEl.hidden = near.length === 0;
+  if (near.length === 0) {
+    alertsEl.innerHTML = '<div class="route-alert none"><strong>No nearby community reports found</strong>No mapped reports were found within 50 m of this route in the currently selected report filter. This does not mean the route is accessible or barrier-free.</div>';
+    return;
+  }
+
+  alertsEl.innerHTML = near.map(item => {
+    const report = item.report;
+    const status = getStatusInfo(report);
+    const isCleared = isClearedStatus(report.status);
+    const relevant = isRelevantToProfile(report, profileKey);
+    const distanceText = item.distance < 1 ? 'less than 1 m' : `${Math.round(item.distance)} m from route`;
+    const className = isCleared ? 'route-alert cleared' : 'route-alert';
+    const heading = isCleared
+      ? `Cleared report nearby: ${esc(report.kind || 'Accessibility report')}`
+      : `⚠️ Reported barrier nearby: ${esc(report.kind || 'Accessibility report')}`;
+    const relevance = relevant
+      ? 'Relevant to the selected access profile'
+      : 'Not specifically matched to the selected access profile';
+    return `<div class="${className}">
+      <strong>${heading}</strong>
+      ${esc(report.place || 'Location not specified')} · ${distanceText}
+      <small>Status: ${esc(status.label)} · ${esc(relevance)}</small>
+      ${report.desc ? `<small>${esc(report.desc)}</small>` : ''}
+      <small>Community report only — not independently verified. Check current conditions before relying on this information.</small>
+    </div>`;
+  }).join('');
+}
+
+function clearRealWalkingRoute() {
+  realRoutePickMode = null;
+  realRouteStart = null;
+  realRouteEnd = null;
+  realRouteGeometry = null;
+  if (realRouteLayer) realRouteLayer.clearLayers();
+  if (realRouteMarkers) realRouteMarkers.clearLayers();
+  $('mapWrapper').classList.remove('picking');
+  $('pickRouteStartBtn').classList.remove('active');
+  $('pickRouteEndBtn').classList.remove('active');
+  $('calculateRealRouteBtn').disabled = true;
+  $('realRouteStatus').className = 'real-route-status';
+  $('realRouteStatus').textContent = 'Route cleared. Choose a new start and destination on the map.';
+  $('realRouteEvidence').textContent = '';
+  $('routeAlerts').innerHTML = '';
+  $('routeAlertsHeading').hidden = true;
+}
+
+function evaluateCurrentJourney() {
+  const tripKey = $('trip').value;
+  const profileKey = $('profile').value;
+  const visible = getFilteredReports();
+  const mappedVisible = visible.filter(hasValidCoords);
+  const unmappedCount = visible.length - mappedVisible.length;
+  const journey = buildDemoJourneyData(tripKey);
+
+  activeCorridorReportIds = new Set();
+
+  if (!journey.isSimulated) {
+    const metrics = computeEvidenceConfidence(visible, profileKey);
+    return {
+      journey,
+      profileKey,
+      visible,
+      mappedVisible,
+      unmappedCount,
+      nearbyReports: mappedVisible,
+      metrics
+    };
+  }
+
+  const nearbyReports = mappedVisible.filter(r => {
+    const d = distanceToPolylineMeters(r.lat, r.lng, journey.coords);
+    if (d <= CORRIDOR_RADIUS_METERS) {
+      activeCorridorReportIds.add(String(r.id));
+      return true;
+    }
+    return false;
+  });
+
+  const metrics = computeEvidenceConfidence(nearbyReports, profileKey);
+  return {
+    journey,
+    profileKey,
+    visible,
+    mappedVisible,
+    unmappedCount,
+    nearbyReports,
+    metrics
+  };
+}
+
+function renderDemoJourneyOverlay(evalResult, shouldFitJourney) {
+  const { journey, profileKey, nearbyReports, metrics } = evalResult;
+  const profileCfg = PROFILE_CONFIG[profileKey] || PROFILE_CONFIG.general;
+
+  const simBadge = $('simBadge');
+  const legendSimItem = $('legendSimItem');
+  const legendDash = $('legendDash');
+
+  if (!journey.isSimulated) {
+    simBadge.classList.remove('show');
+    legendSimItem.style.display = 'none';
+    if (demoJourneyLayer) demoJourneyLayer.clearLayers();
+    lastJourneyKey = journey.key;
+    return;
+  }
+
+  simBadge.textContent = `⚠️ SIMULATED DEMO CORRIDOR · ${journey.def.title} (Not real road routing)`;
+  simBadge.classList.add('show');
+  legendSimItem.style.display = 'inline-flex';
+  legendDash.style.borderTopColor = profileCfg.color;
+
+  if (!mainMap || !demoJourneyLayer) return;
+
+  demoJourneyLayer.clearLayers();
+
+  const routeColor = profileCfg.color;
+  const kmText = (journey.lengthMeters / 1000).toFixed(2) + ' km';
+  const popupHtml = `
+    <div>
+      <div class="pop-head">
+        <span class="pop-title">Simulated: ${esc(journey.def.title)}</span>
+        <span class="tag warn">Demo only</span>
+      </div>
+      <div class="pop-place">Illustrative overlay (~${esc(kmText)}) · Not road-calculated</div>
+      <div class="pop-desc">
+        Found <b>${nearbyReports.length}</b> real community report${nearbyReports.length === 1 ? '' : 's'} within ${CORRIDOR_RADIUS_METERS}m
+        (${metrics.activeProfileCount} active for ${esc(profileCfg.label)}).
+      </div>
+      <div class="pop-meta">
+        <span>Placement: ${esc(journey.anchor.sourceLabel)}</span>
+        <span>This overlay does not verify real road accessibility or safety.</span>
+      </div>
+    </div>
+  `;
+
+  // Soft outer halo so dashed line stands out on map tiles
+  L.polyline(journey.coords, {
+    color: '#081522',
+    weight: 9,
+    opacity: 0.45,
+    interactive: false
+  }).addTo(demoJourneyLayer);
+
+  // Subtle proximity shading along simulated corridor
+  L.polyline(journey.coords, {
+    color: routeColor,
+    weight: 22,
+    opacity: 0.14,
+    lineCap: 'round',
+    lineJoin: 'round',
+    interactive: false
+  }).addTo(demoJourneyLayer);
+
+  // Main clearly dashed simulated route line
+  const mainLine = L.polyline(journey.coords, {
+    color: routeColor,
+    weight: 4.5,
+    opacity: 0.95,
+    dashArray: '10, 8',
+    lineCap: 'round',
+    lineJoin: 'round'
+  }).addTo(demoJourneyLayer);
+
+  mainLine.bindPopup(popupHtml, { maxWidth: 270 });
+
+  // Start (A) and End (B) simulated markers
+  const startCoord = journey.coords[0];
+  const endCoord = journey.coords[journey.coords.length - 1];
+
+  L.marker(startCoord, {
+    icon: createEndpointIcon('A', journey.def.startLabel, routeColor),
+    zIndexOffset: 200
+  })
+    .bindPopup(`<b>${esc(journey.def.startLabel)}</b><br><small>Simulated demo start point — not a verified accessible entrance.</small>`)
+    .addTo(demoJourneyLayer);
+
+  L.marker(endCoord, {
+    icon: createEndpointIcon('B', journey.def.endLabel, routeColor),
+    zIndexOffset: 200
+  })
+    .bindPopup(`<b>${esc(journey.def.endLabel)}</b><br><small>Simulated demo destination — not a verified accessible entrance.</small>`)
+    .addTo(demoJourneyLayer);
+
+  const anchorKey = `${journey.anchor.lat},${journey.anchor.lng}`;
+  const journeyOrAnchorChanged = (journey.key !== lastJourneyKey) || (anchorKey !== lastAnchorKey);
+  lastJourneyKey = journey.key;
+  lastAnchorKey = anchorKey;
+
+  if (shouldFitJourney || journeyOrAnchorChanged) {
+    const fitCoords = journey.coords.slice();
+    nearbyReports.forEach(r => fitCoords.push([r.lat, r.lng]));
+    mainMap.fitBounds(fitCoords, { padding: [46, 46], maxZoom: 16, animate: true });
+    hasAutoFittedOnce = true;
+  }
+}
+
+function renderMapMarkers(evalResult, autoFitNow = false) {
+  const { journey, profileKey, mappedVisible, unmappedCount } = evalResult;
+  const profileCfg = PROFILE_CONFIG[profileKey] || PROFILE_CONFIG.general;
+
+  $('mapCountChip').textContent = mappedVisible.length === 1
+    ? '1 mapped pin'
+    : `${mappedVisible.length} mapped pins`;
+
+  const filterLabel = filter === 'all' ? 'all' : filter;
+  if (journey.isSimulated) {
+    $('mapFilterNote').textContent = `${activeCorridorReportIds.size} pinned near corridor · ${mappedVisible.length} total mapped (${filterLabel})`;
+  } else {
+    $('mapFilterNote').textContent = unmappedCount > 0
+      ? `Showing ${mappedVisible.length} pinned (${unmappedCount} without map coords) · ${filterLabel}`
+      : `Showing ${mappedVisible.length} pinned report${mappedVisible.length === 1 ? '' : 's'} · ${filterLabel}`;
+  }
+
+  $('legendProfileHint').textContent = profileCfg.note;
+
+  if (!mainMap || !mainMarkersLayer) return;
+
+  mainMarkersLayer.clearLayers();
+  markerIndexById.clear();
+
+  const bounds = [];
+
+  mappedVisible.forEach(report => {
+    const st = getStatusInfo(report);
+    const relevant = isRelevantToProfile(report, profileKey);
+    const nearCorridor = activeCorridorReportIds.has(String(report.id));
+    const highlight = journey.isSimulated ? (relevant && nearCorridor) : relevant;
+
+    const marker = L.marker([report.lat, report.lng], {
+      icon: createMarkerIcon(st.key, st.symbol, highlight, profileCfg.color),
+      zIndexOffset: highlight ? 400 : (nearCorridor ? 250 : 0)
+    });
+
+    marker.bindPopup(buildPopupHTML(report, profileKey), { maxWidth: 270 });
+    marker.addTo(mainMarkersLayer);
+    markerIndexById.set(String(report.id), marker);
+    bounds.push([report.lat, report.lng]);
+  });
+
+  if (!journey.isSimulated && bounds.length > 0 && (autoFitNow || !hasAutoFittedOnce)) {
+    hasAutoFittedOnce = true;
+    if (bounds.length === 1) {
+      mainMap.setView(bounds[0], 15);
+    } else {
+      mainMap.fitBounds(bounds, { padding: [42, 42], maxZoom: 16 });
+    }
+  }
+}
+
+function updateEvidenceSummary(evalResult) {
+  const { journey, profileKey, unmappedCount, nearbyReports, metrics } = evalResult;
+  const profileCfg = PROFILE_CONFIG[profileKey] || PROFILE_CONFIG.general;
+  const modeBadge = $('routeModeBadge');
+
+  $('score').textContent = metrics.score + '%';
+  $('scoreRing').style.background = metrics.score > 0
+    ? `conic-gradient(${profileCfg.color} 0 ${metrics.score}%,#294656 ${metrics.score}% 100%)`
+    : 'conic-gradient(#294656 0 100%)';
+
+  if (!journey.isSimulated) {
+    modeBadge.textContent = 'Live feed';
+    modeBadge.className = 'modepill';
+    $('mapNote').textContent = `${profileCfg.label} · Live community view`;
+    $('routeTitle').textContent = `Evidence confidence (${metrics.score}%) · ${profileCfg.label}`;
+
+    if (metrics.total === 0) {
+      $('routeText').textContent =
+        'No community reports in this filter yet. Absence of reports does not mean any area or route is accessible or safe.';
+      $('scoreFormula').textContent =
+        'How score is calculated: 0 supporting reports → 0% evidence confidence. Max 90%: Coverage (up to 40) + Freshness ≤6h (up to 35) + Profile relevance (up to 10) + Confirmations (up to 5).';
+    } else {
+      const unmappedNote = unmappedCount > 0 ? ` (${unmappedCount} without map coordinates)` : '';
+      $('routeText').textContent =
+        `${metrics.activeProfileCount} active barrier${metrics.activeProfileCount === 1 ? '' : 's'} relevant to ${profileCfg.label}` +
+        (metrics.recheckProfileCount > 0 ? ` (${metrics.recheckProfileCount} older than 6 hrs, needs recheck)` : '') +
+        ` across ${metrics.total} visible report${metrics.total === 1 ? '' : 's'}${unmappedNote}. ` +
+        'Community snapshots only — not a safety guarantee.';
+      $('scoreFormula').textContent =
+        `Score formula: Coverage ${metrics.coveragePts}/40 (${metrics.total} reports) + Freshness ${metrics.freshnessPts}/35 (${metrics.freshCount}/${metrics.total} recent/cleared) + Profile ${metrics.profilePts}/10 + Confirmations ${metrics.confirmPts}/5 = ${metrics.score}% (capped at 90%; measures evidence, not safety).`;
+    }
+    return;
+  }
+
+  // Simulated Demo Journey summary
+  modeBadge.textContent = 'Simulated corridor';
+  modeBadge.className = 'modepill sim';
+  const kmText = (journey.lengthMeters / 1000).toFixed(2) + ' km';
+  $('mapNote').textContent = `${profileCfg.label} · Simulated: ${journey.def.title} (~${kmText})`;
+  $('routeTitle').textContent = `Simulated: ${journey.def.title} · Evidence confidence ${metrics.score}%`;
+
+  const unmappedDisclaimer = unmappedCount > 0
+    ? ` ${unmappedCount} unpinned report${unmappedCount === 1 ? '' : 's'} could not be matched to a corridor.`
+    : '';
+
+  if (nearbyReports.length === 0) {
+    $('routeText').textContent =
+      `0 real pinned reports found within ${CORRIDOR_RADIUS_METERS}m of this simulated ~${kmText} corridor (${journey.anchor.sourceLabel}). ` +
+      `No evidence does NOT mean this route is accessible or safe. Submit a pinned report near the dashed line to test live matching.${unmappedDisclaimer}`;
+    $('scoreFormula').textContent =
+      `Score formula: 0 nearby pinned reports within ${CORRIDOR_RADIUS_METERS}m → 0% evidence confidence (never assumes safety). Max 90%: Coverage (40) + Freshness ≤6h (35) + Profile relevance (10) + Confirmations (5).`;
+  } else {
+    const profileDetails = metrics.activeProfileCount > 0
+      ? `${metrics.activeProfileCount} active barrier${metrics.activeProfileCount === 1 ? '' : 's'} affecting ${profileCfg.label}` +
+        (metrics.recheckProfileCount > 0 ? ` (${metrics.recheckProfileCount} older than 6 hrs)` : '')
+      : `0 active barriers matching ${profileCfg.label}` +
+        (metrics.clearedProfileCount > 0 ? ` (${metrics.clearedProfileCount} cleared)` : '');
+    const otherNote = metrics.otherProfileCount > 0
+      ? ` Plus ${metrics.otherProfileCount} lower-priority report${metrics.otherProfileCount === 1 ? '' : 's'} for other mobility needs.`
+      : '';
+
+    $('routeText').textContent =
+      `Within ${CORRIDOR_RADIUS_METERS}m of this simulated ~${kmText} corridor: ${nearbyReports.length} real Supabase observation${nearbyReports.length === 1 ? '' : 's'} — ${profileDetails}.${otherNote} ` +
+      `Illustrative corridor only (${journey.anchor.sourceLabel}); not real-world road routing or a safety guarantee.${unmappedDisclaimer}`;
+    $('scoreFormula').textContent =
+      `Score formula: Coverage ${metrics.coveragePts}/40 (${metrics.total} nearby) + Freshness ${metrics.freshnessPts}/35 (${metrics.freshCount}/${metrics.total} recent/cleared) + Profile ${metrics.profilePts}/10 (${metrics.profileCount}/${metrics.total} matching ${profileCfg.label}) + Confirmations ${metrics.confirmPts}/5 = ${metrics.score}% (max 90%; evidence only, not safety).`;
+  }
+}
+
+function syncMapAndJourney(shouldFitJourney = false) {
+  const evalResult = evaluateCurrentJourney();
+  renderDemoJourneyOverlay(evalResult, shouldFitJourney);
+  renderMapMarkers(evalResult, !evalResult.journey.isSimulated && shouldFitJourney);
+  updateEvidenceSummary(evalResult);
+  return evalResult;
+}
+
+function fitMapToMarkers() {
+  if (!mainMap) {
+    toast('Interactive map is not available right now.');
+    return;
+  }
+  const mapped = getFilteredReports().filter(hasValidCoords);
+  if (!mapped.length) {
+    toast('No mapped reports in this filter yet. Submit a report with a pin to see it on the map.');
+    return;
+  }
+  const bounds = mapped.map(r => [r.lat, r.lng]);
+  if (bounds.length === 1) {
+    mainMap.setView(bounds[0], 16);
+  } else {
+    mainMap.fitBounds(bounds, { padding: [42, 42], maxZoom: 16 });
+  }
+}
+
+function centerMapNearUser() {
+  if (!mainMap) {
+    toast('Interactive map is not available right now.');
+    return;
+  }
+  if (!navigator.geolocation) {
+    toast('Location services are not supported by this browser.');
+    return;
+  }
+  toast('Requesting your approximate location...');
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      mainMap.setView([pos.coords.latitude, pos.coords.longitude], 15);
+      toast('Map centered near your location.');
+    },
+    () => {
+      toast('Could not access GPS location. You can still pan and zoom manually.');
+    },
+    { enableHighAccuracy: true, timeout: 8000 }
+  );
+}
+
+function focusReportOnMap(reportId) {
+  const report = getCurrentReports().find(r => String(r.id) === String(reportId));
+  if (!report || !hasValidCoords(report)) {
+    toast('This report does not have map coordinates.');
+    return;
+  }
+  if (!mainMap) {
+    toast('Interactive map is currently unavailable.');
+    return;
+  }
+  $('mapSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  mainMap.setView([report.lat, report.lng], 16, { animate: true });
+  const marker = markerIndexById.get(String(report.id));
+  if (marker) {
+    setTimeout(() => marker.openPopup(), 250);
+  }
+}
+
+// =========================================================================
+// MAIN MAP PICK MODE & MODAL MINI-MAP PICKER
+// =========================================================================
+function toggleQuickMapPick() {
+  if (isMainMapPickMode) {
+    cancelMainMapPick();
+  } else {
+    startMainMapPick(false);
+  }
+}
+
+function startMainMapPick(fromModal) {
+  if (!mainMap) {
+    toast('Interactive map is unavailable. You can still type latitude and longitude in the form.');
+    return;
+  }
+  returnToModalAfterPick = Boolean(fromModal);
+  isMainMapPickMode = true;
+  pendingMainPickLatLng = null;
+
+  if (fromModal) {
+    $('modal').classList.remove('open');
+  }
+
+  $('mapWrapper').classList.add('picking');
+  $('mainPickBanner').classList.add('show');
+  $('quickPickBtn').classList.add('active');
+
+  const existingLat = parseCoord($('lat').value, -90, 90);
+  const existingLng = parseCoord($('lng').value, -180, 180);
+  if (existingLat !== null && existingLng !== null) {
+    placeMainPickMarker(existingLat, existingLng);
+    mainMap.setView([existingLat, existingLng], Math.max(mainMap.getZoom(), 15));
+  } else {
+    $('mainPickCoords').textContent = 'Click or tap anywhere on the map to place your barrier pin.';
+    $('confirmMainPickBtn').disabled = true;
+  }
+
+  $('mapSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  toast('Click or tap anywhere on the map to choose the barrier location.');
+}
+
+function placeMainPickMarker(lat, lng) {
+  pendingMainPickLatLng = { lat, lng };
+  if (!mainPickMarker) {
+    mainPickMarker = L.marker([lat, lng], {
+      icon: createPickPinIcon(),
+      draggable: true,
+      zIndexOffset: 900
+    }).addTo(mainMap);
+    mainPickMarker.on('dragend', ev => {
+      const p = ev.target.getLatLng();
+      pendingMainPickLatLng = { lat: p.lat, lng: p.lng };
+      $('mainPickCoords').textContent = `Selected: ${p.lat.toFixed(5)}, ${p.lng.toFixed(5)} (drag pin or tap again to adjust)`;
+    });
+  } else {
+    mainPickMarker.setLatLng([lat, lng]);
+  }
+  $('mainPickCoords').textContent = `Selected: ${lat.toFixed(5)}, ${lng.toFixed(5)} (drag pin or tap again to adjust)`;
+  $('confirmMainPickBtn').disabled = false;
+}
+
+function stopMainMapPickCleanup() {
+  isMainMapPickMode = false;
+  $('mapWrapper').classList.remove('picking');
+  $('mainPickBanner').classList.remove('show');
+  $('quickPickBtn').classList.remove('active');
+  if (mainPickMarker && mainMap) {
+    mainMap.removeLayer(mainPickMarker);
+    mainPickMarker = null;
+  }
+}
+
+function confirmMainMapPick() {
+  if (!pendingMainPickLatLng) return;
+  const { lat, lng } = pendingMainPickLatLng;
+  stopMainMapPickCleanup();
+  setFormCoords(lat, lng, true);
+  openForm(true);
+  toast('Map location added to your report form.');
+}
+
+function cancelMainMapPick() {
+  const shouldReopen = returnToModalAfterPick;
+  pendingMainPickLatLng = null;
+  stopMainMapPickCleanup();
+  if (shouldReopen) {
+    openForm(true);
+  }
+}
+
+function initPickerMap() {
+  const fallbackEl = $('pickerFallback');
+  if (typeof window.L === 'undefined' || !window.L.map) {
+    fallbackEl.classList.add('show');
+    return;
+  }
+  fallbackEl.classList.remove('show');
+
+  if (!pickerMap) {
+    const startCenter = mainMap ? mainMap.getCenter() : L.latLng(DEFAULT_DEMO_ANCHOR.lat, DEFAULT_DEMO_ANCHOR.lng);
+    const startZoom = mainMap ? Math.max(mainMap.getZoom(), 3) : 13;
+    pickerMap = L.map('pickerMap', {
+      center: [startCenter.lat, startCenter.lng],
+      zoom: startZoom,
+      minZoom: 2,
+      maxZoom: 19
+    });
+
+    L.tileLayer(MAP_TILE_URL, MAP_TILE_OPTIONS).addTo(pickerMap);
+
+    pickerMap.on('click', e => {
+      setFormCoords(e.latlng.lat, e.latlng.lng, false);
+    });
+  }
+
+  setTimeout(() => {
+    if (!pickerMap) return;
+    pickerMap.invalidateSize();
+    const lat = parseCoord($('lat').value, -90, 90);
+    const lng = parseCoord($('lng').value, -180, 180);
+    if (lat !== null && lng !== null) {
+      updatePickerMarkerVisual(lat, lng, true);
+    } else if (mainMap) {
+      const c = mainMap.getCenter();
+      pickerMap.setView([c.lat, c.lng], Math.max(mainMap.getZoom(), 2));
+    }
+  }, 120);
+}
+
+function updatePickerMarkerVisual(lat, lng, shouldCenter) {
+  if (!pickerMap) return;
+  if (!pickerMarker) {
+    pickerMarker = L.marker([lat, lng], {
+      icon: createPickPinIcon(),
+      draggable: true
+    }).addTo(pickerMap);
+    pickerMarker.on('dragend', ev => {
+      const p = ev.target.getLatLng();
+      setFormCoords(p.lat, p.lng, false);
+    });
+  } else {
+    pickerMarker.setLatLng([lat, lng]);
+  }
+  if (shouldCenter) {
+    pickerMap.setView([lat, lng], Math.max(pickerMap.getZoom(), 15));
+  }
+}
+
+function setFormCoords(lat, lng, shouldCenterPicker = true) {
+  $('lat').value = Number(lat).toFixed(5);
+  $('lng').value = Number(lng).toFixed(5);
+  $('pickerStatus').textContent = `Pinned at ${Number(lat).toFixed(5)}, ${Number(lng).toFixed(5)} (drag pin or click map to adjust)`;
+  updatePickerMarkerVisual(Number(lat), Number(lng), shouldCenterPicker);
+}
+
+function clearFormCoords() {
+  $('lat').value = '';
+  $('lng').value = '';
+  $('pickerStatus').textContent = 'No map pin selected yet. Tap the map below or leave blank to submit without coordinates.';
+  if (pickerMarker && pickerMap) {
+    pickerMap.removeLayer(pickerMarker);
+    pickerMarker = null;
+  }
+}
+
+function syncPickerFromInputs() {
+  const latRaw = $('lat').value.trim();
+  const lngRaw = $('lng').value.trim();
+  if (!latRaw && !lngRaw) {
+    clearFormCoords();
+    return;
+  }
+  const lat = parseCoord(latRaw, -90, 90);
+  const lng = parseCoord(lngRaw, -180, 180);
+  if (lat !== null && lng !== null) {
+    $('pickerStatus').textContent = `Pinned at ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+    updatePickerMarkerVisual(lat, lng, true);
+  } else {
+    $('pickerStatus').textContent = 'Enter valid latitude (-90 to 90) and longitude (-180 to 180).';
+  }
+}
+
+function useMyLocationForForm() {
+  if (!navigator.geolocation) {
+    showFormError('GPS location is not supported by this browser. Click the map or enter coordinates manually.');
+    return;
+  }
+  hideFormError();
+  $('pickerStatus').textContent = 'Detecting your location...';
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      setFormCoords(pos.coords.latitude, pos.coords.longitude, true);
+      toast('GPS coordinates added. Adjust the pin if needed.');
+    },
+    () => {
+      $('pickerStatus').textContent = 'Could not read GPS location. Tap the map directly to place a pin.';
+      showFormError('Location permission was denied or unavailable. You can still click the map to choose a location.');
+    },
+    { enableHighAccuracy: true, timeout: 8000 }
+  );
+}
+
+// =========================================================================
+// REPORT LIST & STATS RENDERING
+// =========================================================================
+function render() {
+  const container = $('reports');
+  container.innerHTML = '';
+
+  const evalResult = syncMapAndJourney(false);
+
+  if (appMode === 'cloud' && isLoadingCloud && cloudReports.length === 0) {
+    container.innerHTML = '<div class="empty">Loading shared reports from Supabase...</div>';
+    return;
+  }
+
+  const a = getCurrentReports();
+  const visible = evalResult.visible;
+
+  if (!visible.length) {
+    container.innerHTML = `<div class="empty">${a.length === 0 ? 'No reports yet. Submit the first barrier report!' : 'No reports in this filter yet.'}</div>`;
+  }
+
+  visible
+    .slice()
+    .sort((x, y) => y.created - x.created)
+    .forEach(x => {
+      const st = getStatusInfo(x);
+      const timeLabel = x.customLabel ? esc(x.customLabel) : age(x.created);
+      const pinned = hasValidCoords(x);
+      const onCorridor = evalResult.journey.isSimulated && activeCorridorReportIds.has(String(x.id));
+      const disabledAttr = appMode === 'cloud'
+        ? ' disabled title="Disabled in cloud mode because public UPDATE permission is turned off"'
+        : '';
+
+      const nearBadge = onCorridor
+        ? '<span class="coordbadge near">Near simulated corridor</span>'
+        : '';
+
+      const coordMarkup = pinned
+        ? `<div class="coordline"><span class="coordbadge">📍 ${x.lat.toFixed(4)}, ${x.lng.toFixed(4)}</span>${nearBadge}</div>`
+        : '<div class="coordline"><span class="coordbadge none">No map coordinates</span></div>';
+
+      const mapJumpBtn = pinned
+        ? `<button type="button" class="tiny mapjump" data-action="locate" data-id="${esc(x.id)}">📍 Show on map</button>`
+        : '';
+
+      const el = document.createElement('div');
+      el.className = 'report' + (pinned ? ' pinned' : '') + (onCorridor ? ' onroute' : '');
+      el.innerHTML = `
+        <div class="ico">${icon(x.kind)}</div>
+        <div class="rmain">
+          <b>${esc(x.kind)}</b>
+          <small>${esc(x.place)} · ${timeLabel} · ${Number(x.confirm) || 0} confirmations</small>
+          <div style="font-size:10px;color:#a9bdc8;margin-top:4px">${esc(x.desc)}</div>
+          ${coordMarkup}
+          <div class="actions">
+            ${mapJumpBtn}
+            <button type="button" class="tiny" data-action="confirm" data-id="${esc(x.id)}"${disabledAttr}>✓ Confirm condition</button>
+            <button type="button" class="tiny" data-action="clear" data-id="${esc(x.id)}"${disabledAttr}>Mark cleared</button>
+          </div>
+        </div>
+        <span class="tag ${st.tagClass}">${esc(st.label)}</span>
+      `;
+      container.append(el);
+    });
+
+  const clearedCount = a.filter(x => isClearedStatus(x.status)).length;
+  const confirmedTotal = a.reduce((n, x) => n + (Number(x.confirm) || 0), 0);
+  const recheckCount = a.filter(x => isStaleReport(x)).length;
+
+  $('sReports').textContent = a.length;
+  $('sRecheck').textContent = recheckCount;
+  $('sConfirmed').textContent = confirmedTotal;
+  $('sResolved').textContent = clearedCount;
+
+  // Keep real-route alerts in sync when reports, filters, or statuses change.
+  if (realRouteGeometry) analyseReportsNearRealRoute();
+}
+
+async function fetchCloudReports(showSuccessToast = false) {
+  if (!supabaseClient) return;
+  isLoadingCloud = true;
+  setStatus('busy', 'Syncing with Supabase...');
+  render();
+
+  try {
+    const { data, error } = await supabaseClient
+      .from('reports')
+      .select('id, category, landmark, description, observed_at, status, confirmations, created_at, latitude, longitude')
+      .order('created_at', { ascending: false });
+
+    if (error) throw error;
+
+    cloudReports = (data || []).map(row => {
+      const parsed = parseReportTime(row.observed_at, row.created_at);
+      const coords = normalizeRecordCoords(row);
+      return {
+        id: row.id,
+        kind: row.category || 'Other',
+        place: row.landmark || 'Unspecified location',
+        desc: row.description || '',
+        created: parsed.ms,
+        customLabel: parsed.customLabel,
+        confirm: Number(row.confirmations) || 0,
+        status: String(row.status || 'active').toLowerCase(),
+        lat: coords.lat,
+        lng: coords.lng
+      };
+    });
+
+    hideBannerError();
+    setStatus('ok', 'Connected · Shared Supabase database');
+    if (showSuccessToast) toast('Reports refreshed from Supabase.');
+  } catch (err) {
+    setStatus('err', 'Connection error · Supabase unavailable');
+    showBannerError(formatSupabaseError(err, 'load reports from Supabase'));
+  } finally {
+    isLoadingCloud = false;
+    render();
+  }
+}
+
+function retryConnection() {
+  if (appMode === 'cloud' && supabaseClient) {
+    fetchCloudReports(true);
+  } else {
+    initApp();
+  }
+}
+
+function setActiveFilter(f) {
+  filter = f;
+  document.querySelectorAll('.tools button').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.filter === f);
+  });
+}
+
+function filterReports(f, b) {
+  filter = f;
+  document.querySelectorAll('.tools button').forEach(x => x.classList.remove('active'));
+  if (b) {
+    b.classList.add('active');
+  } else {
+    setActiveFilter(f);
+  }
+  render();
+}
+
+$('reports').addEventListener('click', e => {
+  const b = e.target.closest('button[data-action]');
+  if (!b) return;
+
+  if (b.dataset.action === 'locate') {
+    focusReportOnMap(b.dataset.id);
+    return;
+  }
+
+  // Safeguard: Block confirm/clear updates in cloud mode
+  if (appMode === 'cloud') {
+    toast('Confirming and clearing are disabled in cloud mode (public UPDATE is off).');
+    return;
+  }
+
+  const a = loadLocal();
+  const x = a.find(z => String(z.id) === String(b.dataset.id));
+  if (!x) return;
+
+  if (b.dataset.action === 'confirm') {
+    x.confirm++;
+    x.lastVerified = Date.now();
+    toast('Confirmation saved on this device.');
+  } else {
+    x.status = 'cleared';
+    x.lastVerified = Date.now();
+    toast('Marked cleared in this local demo.');
+  }
+  storeLocal(a);
+  render();
+});
+
+function openForm(preserveState = false) {
+  hideFormError();
+  if (!preserveState && isMainMapPickMode) {
+    stopMainMapPickCleanup();
+  }
+  $('modal').classList.add('open');
+  initPickerMap();
+}
+
+function closeForm() {
+  if (isSubmitting) return;
+  hideFormError();
+  $('modal').classList.remove('open');
+}
+
+// Allow closing modal via backdrop click or Escape key
+$('modal').addEventListener('click', e => {
+  if (e.target === $('modal')) {
+    closeForm();
+  }
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if ($('modal').classList.contains('open')) {
+    closeForm();
+  } else if (isMainMapPickMode) {
+    cancelMainMapPick();
+  }
+});
+
+window.addEventListener('resize', () => {
+  if (mainMap) mainMap.invalidateSize();
+  if (pickerMap && $('modal').classList.contains('open')) pickerMap.invalidateSize();
+});
+
+async function saveReport() {
+  if (isSubmitting) return;
+  hideFormError();
+
+  const kind = $('kind').value;
+  const place = $('place').value.trim();
+  const desc = $('desc').value.trim();
+  const latRaw = $('lat').value.trim();
+  const lngRaw = $('lng').value.trim();
+
+  if (!place || !desc) {
+    showFormError('Please enter both a location/landmark and a description of the barrier.');
+    return;
+  }
+
+  let lat = null;
+  let lng = null;
+  if (latRaw !== '' || lngRaw !== '') {
+    if (latRaw === '' || lngRaw === '') {
+      showFormError('Please provide both latitude and longitude, or clear both fields to submit without a map pin.');
+      return;
+    }
+    lat = parseCoord(latRaw, -90, 90);
+    lng = parseCoord(lngRaw, -180, 180);
+    if (lat === null || lng === null) {
+      showFormError('Coordinates are out of range. Latitude must be between -90 and 90, and longitude between -180 and 180.');
+      return;
+    }
+  }
+
+  const back = $('age').value;
+  const delta = back === 'hour' ? 45 * 60000 : back === 'today' ? 4 * 3600000 : 0;
+  const observedMs = Date.now() - delta;
+
+  if (appMode === 'cloud') {
+    if (!supabaseClient) {
+      showFormError('Not connected to Supabase. Please check your configuration and reload.');
+      return;
+    }
+
+    isSubmitting = true;
+    const btn = $('submitBtn');
+    btn.disabled = true;
+    btn.textContent = 'Submitting to Supabase...';
+    let submittedCoords = null;
+    let insertSucceeded = false;
+
+    try {
+      const { error } = await supabaseClient
+        .from('reports')
+        .insert([{
+          category: kind,
+          landmark: place,
+          description: desc,
+          observed_at: new Date(observedMs).toISOString(),
+          status: 'active',
+          confirmations: 0,
+          latitude: lat,
+          longitude: lng
+        }]);
+
+      if (error) throw error;
+
+      submittedCoords = (lat !== null && lng !== null) ? { lat, lng } : null;
+      insertSucceeded = true;
+      $('place').value = '';
+      $('desc').value = '';
+      $('age').value = 'now';
+      clearFormCoords();
+      if (filter === 'cleared') setActiveFilter('all');
+    } catch (err) {
+      showFormError(formatSupabaseError(err, 'submit your report'));
+    } finally {
+      isSubmitting = false;
+      btn.disabled = false;
+      btn.textContent = 'Submit shared report';
+    }
+
+    if (insertSucceeded) {
+      closeForm();
+      toast(submittedCoords ? 'Pinned report saved to shared database!' : 'Report saved to shared database.');
+      await fetchCloudReports(false);
+      if (submittedCoords && mainMap) {
+        mainMap.setView([submittedCoords.lat, submittedCoords.lng], 16, { animate: true });
+      }
+    }
+    return;
+  }
+
+  // Local Demo Mode behavior (preserved with optional coordinates)
+  const a = loadLocal();
+  const norm = desc.toLowerCase().split(/\W+/).filter(w => w.length > 3);
+  const possible = a.find(x =>
+    !isClearedStatus(x.status) &&
+    x.kind === kind &&
+    (x.place.toLowerCase().includes(place.toLowerCase()) || norm.some(w => x.desc.toLowerCase().includes(w)))
+  );
+
+  if (possible) {
+    possible.confirm++;
+    possible.lastVerified = Date.now();
+    if (!hasValidCoords(possible) && lat !== null && lng !== null) {
+      possible.lat = lat;
+      possible.lng = lng;
+    }
+    storeLocal(a);
+    toast('Possible duplicate found: added support to existing report.');
+  } else {
+    a.push({
+      id: 'r' + Date.now(),
+      kind,
+      place,
+      desc,
+      created: observedMs,
+      confirm: 0,
+      status: 'active',
+      lat,
+      lng
+    });
+    storeLocal(a);
+    toast('Report saved locally. No authority was notified.');
+  }
+
+  const savedCoords = (lat !== null && lng !== null) ? { lat, lng } : null;
+  if (filter === 'cleared') setActiveFilter('all');
+  closeForm();
+  $('place').value = '';
+  $('desc').value = '';
+  $('age').value = 'now';
+  clearFormCoords();
+  render();
+
+  if (savedCoords && mainMap) {
+    mainMap.setView([savedCoords.lat, savedCoords.lng], 16, { animate: true });
+  }
+}
+
+function routeCheck(silent = false, shouldFitJourney = true) {
+  const evalResult = syncMapAndJourney(shouldFitJourney);
+  // Refresh report list badges so "Near simulated corridor" tags stay in sync
+  renderReportCorridorHighlights(evalResult);
+
+  if (!silent) {
+    const profileCfg = PROFILE_CONFIG[evalResult.profileKey] || PROFILE_CONFIG.general;
+    if (evalResult.journey.isSimulated) {
+      toast(`Simulated corridor "${evalResult.journey.def.title}" updated for ${profileCfg.label}.`);
+    } else {
+      toast(`Live community view updated for ${profileCfg.label}.`);
+    }
+  }
+}
+
+function renderReportCorridorHighlights(evalResult) {
+  const cards = document.querySelectorAll('#reports .report');
+  if (!cards.length) return;
+  render();
+}
+
+function handleSecondaryAction() {
+  if (appMode === 'cloud') {
+    fetchCloudReports(true);
+  } else {
+    resetDemo();
+  }
+}
+
+function resetDemo() {
+  if (confirm('Reset local reports to the original sample reports?')) {
+    storeLocal(seeds);
+    hasAutoFittedOnce = false;
+    lastAnchorKey = '';
+    render();
+    toast('Demo data reset.');
+  }
+}
+
+let toastTimer = null;
+function toast(s) {
+  const t = $('toast');
+  t.textContent = s;
+  t.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.style.display = 'none'; }, 3000);
+}
+
+function initApp() {
+  hideBannerError();
+  initMainMap();
+
+  const missingUrl = isPlaceholder(SUPABASE_URL, 'YOUR_SUPABASE_PROJECT_URL');
+  const missingKey = isPlaceholder(SUPABASE_PUBLISHABLE_KEY, 'YOUR_SUPABASE_PUBLISHABLE_KEY');
+
+  // Fall back cleanly to Local Demo Mode if credentials are missing
+  if (missingUrl || missingKey) {
+    appMode = 'local';
+    supabaseClient = null;
+    if (!localStorage.getItem(KEY)) storeLocal(seeds);
+    updateModeUI();
+    setStatus('warn', 'Local demo mode · Browser storage only');
+    render();
+    return;
+  }
+
+  // Security guardrail against accidentally pasting a secret key
+  if (SUPABASE_PUBLISHABLE_KEY.trim().startsWith('sb_secret_')) {
+    appMode = 'cloud';
+    supabaseClient = null;
+    updateModeUI();
+    setStatus('err', 'Blocked · Secret key detected');
+    showBannerError('Security warning: You pasted a Supabase Secret Key ("sb_secret_..."). Remove it immediately and use only your Publishable Key in frontend HTML.');
+    render();
+    return;
+  }
+
+  // Validate URL format
+  if (!/^https?:\/\/.+/i.test(SUPABASE_URL.trim())) {
+    appMode = 'cloud';
+    supabaseClient = null;
+    updateModeUI();
+    setStatus('err', 'Configuration error · Invalid URL');
+    showBannerError('Your SUPABASE_URL must start with https:// (for example: https://your-project-ref.supabase.co).');
+    render();
+    return;
+  }
+
+  // Ensure Supabase JS v2 loaded from CDN
+  if (!window.supabase || typeof window.supabase.createClient !== 'function') {
+    appMode = 'cloud';
+    supabaseClient = null;
+    updateModeUI();
+    setStatus('err', 'Library failed to load');
+    showBannerError('Could not load the Supabase JavaScript v2 client. Please check your internet connection and refresh the page.');
+    render();
+    return;
+  }
+
+  appMode = 'cloud';
+  updateModeUI();
+
+  try {
+    supabaseClient = window.supabase.createClient(
+      SUPABASE_URL.trim(),
+      SUPABASE_PUBLISHABLE_KEY.trim()
+    );
+    fetchCloudReports(false);
+  } catch (err) {
+    setStatus('err', 'Connection error');
+    showBannerError(formatSupabaseError(err, 'initialize Supabase'));
+    render();
+  }
+}
+
+initApp();
+</script>
+</body>
+</html>
